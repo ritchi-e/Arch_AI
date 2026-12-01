@@ -335,7 +335,21 @@ class Simulation:
 
 
 def simulate(arch: Architecture | dict, config: SimulationConfig | dict | None = None, **kw: Any) -> dict[str, Any]:
-    """Convenience entry point usable from scripts."""
-    a = arch if isinstance(arch, Architecture) else Architecture(**arch)
-    c = config if isinstance(config, SimulationConfig) or config is None else SimulationConfig(**config)
+    """Convenience entry point usable from scripts.
+
+    ``arch`` may be an exported architecture file whose embedded ``simulation`` block is
+    used as the base config; keys in ``config`` override it.
+    """
+    if isinstance(arch, Architecture):
+        a, embedded = arch, {}
+    else:
+        data = dict(arch)
+        embedded = data.pop("simulation", None) or {}
+        a = Architecture(**data)
+    if isinstance(config, SimulationConfig):
+        c = config
+    elif config is None and not embedded:
+        c = None
+    else:
+        c = SimulationConfig(**{**embedded, **(config or {})})
     return Simulation(a, c, **kw).run()

@@ -38,7 +38,8 @@ def _config(args, base: dict) -> SimulationConfig:
         cfg["seed"] = args.seed
     c = SimulationConfig(**cfg)
     if getattr(args, "rps", None):
-        for w in c.workloads:
+        for w in c.workloads:  # --rps means a constant offered load, replacing the file's pattern shape
+            w.pattern.type = "constant"
             w.pattern.rps = args.rps
     return c
 
@@ -68,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--config")
         sp.add_argument("--duration", type=float)
         sp.add_argument("--seed", type=int)
-        sp.add_argument("--rps", type=float)
+        sp.add_argument("--rps", type=float, help="constant offered load (req/s) for every workload")
         sp.add_argument("--out")
         sp.add_argument("--result")
         sp.add_argument("-n", type=int, default=5)

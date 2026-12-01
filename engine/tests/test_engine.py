@@ -244,3 +244,13 @@ def test_entry_point_describes_no_incoming():
     from engine.components import registry
     d = registry.get("client").describe()
     assert d["incoming"] == []
+
+
+def test_simulate_accepts_exported_file():
+    import json
+    from pathlib import Path
+    from engine.core.simulator import simulate
+    data = json.loads((Path(__file__).resolve().parents[2] / "examples" / "first_experiment.json").read_text())
+    r = simulate(data, {"duration_s": 20, "warmup_s": 2})
+    assert r["summary"]["completed"] > 0
+    assert r["summary"]["latency_by_workload"].keys() == {"ramp"}  # workload came from the embedded block
