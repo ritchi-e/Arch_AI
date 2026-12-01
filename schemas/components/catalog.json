@@ -7,7 +7,7 @@
     "icon": "users",
     "request_path": true,
     "is_group": false,
-    "incoming": null,
+    "incoming": [],
     "default_incoming_edge": "http",
     "defaults": {
       "rps": 100.0,

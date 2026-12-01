@@ -238,3 +238,9 @@ def test_closed_loop_users():
     r = Simulation(arch, cfg).run()
     # interactive response time law: X = N / (R + Z) ~= 20 / (0.01 + 0.19) = 100/s
     assert r["summary"]["throughput_rps"] == pytest.approx(100, rel=0.1)
+
+
+def test_entry_point_describes_no_incoming():
+    from engine.components import registry
+    d = registry.get("client").describe()
+    assert d["incoming"] == []

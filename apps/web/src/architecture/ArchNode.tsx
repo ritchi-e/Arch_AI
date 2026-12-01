@@ -42,7 +42,7 @@ export const ArchNodeView = memo(function ArchNodeView({ id, data, selected }: N
     issue && (issue.severity === "error" ? "has-error" : "has-warning"), c.execution_mode !== "simulated" && c.execution_mode && "real"].filter(Boolean).join(" ");
   return (
     <div className={cls} style={{ ["--cat" as any]: color }} title={issue?.message}>
-      <Handle type="target" position={Position.Left} />
+      {meta?.incoming?.length === 0 ? null : <Handle type="target" position={Position.Left} />}
       <div className="anode-h">
         <span className="anode-icon"><Glyph name={meta?.icon ?? "box"} /></span>
         <div className="anode-t">

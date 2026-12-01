@@ -1,4 +1,5 @@
 import asyncio
+import re
 import http.server
 import threading
 
@@ -64,3 +65,49 @@ def test_docker_isolation_flags():
         assert flag in cmd
     assert any(a.startswith("127.0.0.1:") for a in cmd)
     assert image_allowed("nginx:1.27") and not image_allowed("evil/miner")
+
+
+def test_ray_serve_adapter_measures(http_server):
+    from adapters.base import available_adapters, create_adapter
+    assert {"ray", "kubernetes"} <= set(available_adapters())
+    ad = create_adapter("svc", {"kind": "ray", "base_url": http_server, "route": "/", "health_path": "/",
+                                "method": "GET"})
+
+    async def go():
+        await ad.deploy({}, {})
+        try:
+            assert await ad.health_check()
+            return [await ad.execute({}, {}) for _ in range(5)]
+        finally:
+            await ad.shutdown()
+
+    ms = asyncio.run(go())
+    assert all(m.ok and m.latency_s > 0 for m in ms)
+
+
+def test_kubernetes_manifests_are_locked_down(monkeypatch):
+    from adapters.kubernetes import build_manifests, k8s_name, namespace_allowed
+    monkeypatch.delenv("ARCHSIM_K8S_NAMESPACES", raising=False)
+    assert namespace_allowed("archsim") and not namespace_allowed("kube-system")
+    monkeypatch.setenv("ARCHSIM_K8S_NAMESPACES", "archsim,kube-system,default")
+    assert not namespace_allowed("kube-system") and not namespace_allowed("default")
+    name = k8s_name("API_Server_1")
+    assert re.fullmatch(r"[a-z0-9-]+", name) and len(name) <= 63
+    dep, svc = build_manifests(name, "archsim", {"image": "nginx:1.27", "container_port": 80})
+    pod = dep["spec"]["template"]["spec"]
+    c = pod["containers"][0]
+    assert pod["automountServiceAccountToken"] is False
+    assert c["securityContext"]["allowPrivilegeEscalation"] is False
+    assert c["securityContext"]["capabilities"]["drop"] == ["ALL"]
+    assert c["resources"]["limits"]["cpu"] and c["resources"]["limits"]["memory"]
+    assert svc["spec"]["type"] == "ClusterIP" and dep["metadata"]["labels"]["archsim"] == "1"
+
+
+def test_kubernetes_rejects_disallowed(monkeypatch):
+    from adapters.base import create_adapter
+    monkeypatch.delenv("ARCHSIM_K8S_NAMESPACES", raising=False)
+    with pytest.raises(AdapterError, match="namespace"):
+        asyncio.run(create_adapter("x", {"kind": "kubernetes", "namespace": "kube-system",
+                                         "image": "nginx:1"}).deploy({}, {}))
+    with pytest.raises(AdapterError, match="allow-list"):
+        asyncio.run(create_adapter("x", {"kind": "kubernetes", "image": "evil/miner:latest"}).deploy({}, {}))

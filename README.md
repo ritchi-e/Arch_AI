@@ -49,7 +49,7 @@ assistant falls back to a deterministic analyst built on the same tools.
 | Economics | `engine/economics` | Cloud vs self-hosted, GPU rental/capex, PUE, tariffs, carbon, cost per request / per 1M tokens / per completed workflow |
 | Observability | `apps/web/src/observability` | Per-window series for every component; click a series to locate the component on the architecture |
 | Assistant | `apps/api/app/assistant`, `engine/analysis` | Review (single points of failure, anti-patterns), bottleneck root-cause attribution, recommendations with patches, experiments; observed vs estimate vs hypothesis |
-| Hybrid execution | `adapters/` | HTTP, Redis, PostgreSQL, Docker, LangGraph and vLLM adapters; measure-then-simulate |
+| Hybrid execution | `adapters/` | HTTP, Redis, PostgreSQL, Docker, Kubernetes, Ray Serve, LangGraph and vLLM adapters; measure-then-simulate |
 | Challenges | `challenges/` | Six graded scenarios with goals, scoring and a leaderboard |
 
 ## Validation

@@ -109,7 +109,7 @@ class ComponentModel:
             "icon": cls.icon,
             "request_path": cls.request_path,
             "is_group": cls.is_group,
-            "incoming": sorted(cls.incoming) if cls.incoming else None,
+            "incoming": sorted(cls.incoming) if cls.incoming is not None else None,
             "default_incoming_edge": cls.default_incoming_edge,
             "defaults": cls.parse_config({}).model_dump(mode="json"),
             "config_schema": schema,
