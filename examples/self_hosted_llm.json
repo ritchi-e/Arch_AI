@@ -1,0 +1,108 @@
+{
+  "name": "Self-hosted Llama 70B serving",
+  "description": "Two 8xH100 nodes, TP=4 (4 replicas), continuous batching behind an inference gateway.",
+  "nodes": [
+    {
+      "id": "apps",
+      "type": "client",
+      "name": "LLM API clients",
+      "config": {
+        "rps": 20,
+        "ai_requests": true
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "gw",
+      "type": "inference_gateway",
+      "name": "Inference Gateway",
+      "config": {},
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "gpu1",
+      "type": "gpu_server",
+      "name": "H100 node A",
+      "config": {
+        "gpu_model": "H100-SXM",
+        "gpu_count": 8,
+        "model": "llama-3.1-70b",
+        "tensor_parallel": 4
+      },
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "gpu2",
+      "type": "gpu_server",
+      "name": "H100 node B",
+      "config": {
+        "gpu_model": "H100-SXM",
+        "gpu_count": 8,
+        "model": "llama-3.1-70b",
+        "tensor_parallel": 4
+      },
+      "position": {
+        "x": 560,
+        "y": 180
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "apps--gw",
+      "source": "apps",
+      "target": "gw",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "gw--gpu1",
+      "source": "gw",
+      "target": "gpu1",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "gw--gpu2",
+      "source": "gw",
+      "target": "gpu2",
+      "type": "inference",
+      "config": {}
+    }
+  ],
+  "simulation": {
+    "duration_s": 120,
+    "workloads": [
+      {
+        "id": "inference",
+        "entry_node": "apps",
+        "pattern": {
+          "type": "ramp",
+          "rps": 2,
+          "peak_rps": 24
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 2000,
+            "cv": 0.6
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 300,
+            "cv": 0.5
+          }
+        }
+      }
+    ]
+  }
+}

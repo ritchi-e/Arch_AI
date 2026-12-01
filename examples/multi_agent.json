@@ -1,0 +1,283 @@
+{
+  "name": "Supervisor multi-agent system",
+  "description": "Supervisor plans, three agents work in parallel, model router chooses small vs frontier models.",
+  "nodes": [
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Analysts",
+      "config": {
+        "rps": 2,
+        "ai_requests": true
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "api",
+      "type": "app_server",
+      "name": "Workflow API",
+      "config": {
+        "blocking_io": false,
+        "workers_per_replica": 1000,
+        "replicas": 2
+      },
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "orch",
+      "type": "agent_orchestrator",
+      "name": "Supervisor",
+      "config": {
+        "pattern": "supervisor"
+      },
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "research",
+      "type": "ai_agent",
+      "name": "Research Agent",
+      "config": {
+        "model_calls": {
+          "type": "constant",
+          "mean": 4
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 60
+      }
+    },
+    {
+      "id": "analysis",
+      "type": "ai_agent",
+      "name": "Analysis Agent",
+      "config": {
+        "model_calls": {
+          "type": "constant",
+          "mean": 3
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 180
+      }
+    },
+    {
+      "id": "writer",
+      "type": "ai_agent",
+      "name": "Writer Agent",
+      "config": {
+        "model_calls": {
+          "type": "constant",
+          "mean": 2
+        },
+        "output_tokens": {
+          "type": "lognormal",
+          "mean": 900,
+          "cv": 0.4
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 300
+      }
+    },
+    {
+      "id": "router",
+      "type": "model_router",
+      "name": "Model Router",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 60
+      }
+    },
+    {
+      "id": "small",
+      "type": "llm",
+      "name": "Small model",
+      "config": {
+        "model": "hosted-small"
+      },
+      "position": {
+        "x": 1310,
+        "y": 60
+      }
+    },
+    {
+      "id": "frontier",
+      "type": "llm",
+      "name": "Frontier model",
+      "config": {
+        "model": "hosted-frontier",
+        "max_concurrency": 400
+      },
+      "position": {
+        "x": 1310,
+        "y": 180
+      }
+    },
+    {
+      "id": "search",
+      "type": "search_engine",
+      "name": "Web Search",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 180
+      }
+    },
+    {
+      "id": "vdb",
+      "type": "vector_db",
+      "name": "Knowledge Base",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 300
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "users--api",
+      "source": "users",
+      "target": "api",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "api--orch",
+      "source": "api",
+      "target": "orch",
+      "type": "http",
+      "config": {
+        "timeout_ms": 600000
+      }
+    },
+    {
+      "id": "orch--frontier",
+      "source": "orch",
+      "target": "frontier",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "orch--research",
+      "source": "orch",
+      "target": "research",
+      "type": "agent_handoff",
+      "config": {}
+    },
+    {
+      "id": "orch--analysis",
+      "source": "orch",
+      "target": "analysis",
+      "type": "agent_handoff",
+      "config": {}
+    },
+    {
+      "id": "orch--writer",
+      "source": "orch",
+      "target": "writer",
+      "type": "agent_handoff",
+      "config": {}
+    },
+    {
+      "id": "research--router",
+      "source": "research",
+      "target": "router",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "analysis--router",
+      "source": "analysis",
+      "target": "router",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "writer--frontier",
+      "source": "writer",
+      "target": "frontier",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "router--small",
+      "source": "router",
+      "target": "small",
+      "type": "inference",
+      "config": {
+        "condition": "input_tokens<3000",
+        "weight": 1
+      }
+    },
+    {
+      "id": "router--frontier",
+      "source": "router",
+      "target": "frontier",
+      "type": "inference",
+      "config": {
+        "condition": "input_tokens>=3000",
+        "weight": 1
+      }
+    },
+    {
+      "id": "research--search",
+      "source": "research",
+      "target": "search",
+      "type": "tool_call",
+      "config": {}
+    },
+    {
+      "id": "research--vdb",
+      "source": "research",
+      "target": "vdb",
+      "type": "tool_call",
+      "config": {}
+    },
+    {
+      "id": "analysis--vdb",
+      "source": "analysis",
+      "target": "vdb",
+      "type": "tool_call",
+      "config": {}
+    }
+  ],
+  "simulation": {
+    "duration_s": 300,
+    "workloads": [
+      {
+        "id": "tasks",
+        "entry_node": "users",
+        "pattern": {
+          "type": "constant",
+          "rps": 2
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 1500,
+            "cv": 0.5
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 400,
+            "cv": 0.5
+          }
+        }
+      }
+    ]
+  }
+}

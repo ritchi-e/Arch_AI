@@ -1,0 +1,360 @@
+{
+  "$defs": {
+    "CircuitBreakerConfig": {
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "failure_threshold": {
+          "default": 0.5,
+          "description": "Error ratio that opens the breaker",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Failure Threshold",
+          "type": "number"
+        },
+        "min_requests": {
+          "default": 20,
+          "minimum": 1,
+          "title": "Min Requests",
+          "type": "integer"
+        },
+        "window_s": {
+          "default": 10,
+          "exclusiveMinimum": 0,
+          "title": "Window S",
+          "type": "number"
+        },
+        "open_duration_s": {
+          "default": 5,
+          "exclusiveMinimum": 0,
+          "title": "Open Duration S",
+          "type": "number"
+        }
+      },
+      "title": "CircuitBreakerConfig",
+      "type": "object"
+    },
+    "Component": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
+        "execution_mode": {
+          "$ref": "#/$defs/ExecutionMode",
+          "default": "simulated"
+        },
+        "config": {
+          "additionalProperties": true,
+          "title": "Config",
+          "type": "object"
+        },
+        "resources": {
+          "additionalProperties": true,
+          "title": "Resources",
+          "type": "object"
+        },
+        "behaviour": {
+          "additionalProperties": true,
+          "title": "Behaviour",
+          "type": "object"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Id"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "adapter": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Real-execution adapter settings (no secrets)",
+          "title": "Adapter"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/EdgeType",
+          "default": "http"
+        },
+        "config": {
+          "$ref": "#/$defs/EdgeConfig"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "EdgeConfig": {
+      "additionalProperties": true,
+      "properties": {
+        "protocol": {
+          "default": "http",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "network_latency_ms": {
+          "default": 0.5,
+          "description": "One-way propagation latency",
+          "minimum": 0,
+          "title": "Network Latency Ms",
+          "type": "number"
+        },
+        "jitter_ms": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Jitter Ms",
+          "type": "number"
+        },
+        "bandwidth_mbps": {
+          "default": 10000,
+          "exclusiveMinimum": 0,
+          "title": "Bandwidth Mbps",
+          "type": "number"
+        },
+        "reliability": {
+          "default": 1.0,
+          "description": "Probability a traversal succeeds",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Reliability",
+          "type": "number"
+        },
+        "weight": {
+          "default": 1.0,
+          "description": "Routing weight for weighted/conditional routing",
+          "minimum": 0,
+          "title": "Weight",
+          "type": "number"
+        },
+        "order": {
+          "default": 0,
+          "description": "Call order for sequential dependencies",
+          "title": "Order",
+          "type": "integer"
+        },
+        "timeout_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout Ms"
+        },
+        "retries": {
+          "default": 0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Retries",
+          "type": "integer"
+        },
+        "retry_backoff_ms": {
+          "default": 50,
+          "minimum": 0,
+          "title": "Retry Backoff Ms",
+          "type": "number"
+        },
+        "circuit_breaker": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CircuitBreakerConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional routing condition, e.g. 'read', 'write', 'input_tokens>2000'",
+          "title": "Condition"
+        }
+      },
+      "title": "EdgeConfig",
+      "type": "object"
+    },
+    "EdgeType": {
+      "enum": [
+        "http",
+        "rpc",
+        "database_query",
+        "cache_access",
+        "message_publish",
+        "message_consume",
+        "inference",
+        "agent_handoff",
+        "tool_call",
+        "data_transfer",
+        "storage_access",
+        "contains"
+      ],
+      "title": "EdgeType",
+      "type": "string"
+    },
+    "ExecutionMode": {
+      "enum": [
+        "simulated",
+        "real",
+        "hybrid"
+      ],
+      "title": "ExecutionMode",
+      "type": "string"
+    },
+    "Position": {
+      "properties": {
+        "x": {
+          "default": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "title": "Position",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "name": {
+      "default": "Untitled architecture",
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/Component"
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    }
+  },
+  "title": "Architecture",
+  "type": "object"
+}

@@ -1,0 +1,21 @@
+{
+  "catalog": "llm_profiles",
+  "version": "2026.1",
+  "notes": "Architecture parameters from published model cards. Self-hosted performance is derived from an analytical roofline model (memory-bandwidth-bound decode, compute-bound prefill) scaled by calibration factors; it is an uncalibrated estimate unless you supply measured calibration. Hosted API tiers are generic placeholders with user-editable latency and price.",
+  "self_hosted": {
+    "llama-3.1-8b": {"params_b": 8.03, "active_params_b": 8.03, "layers": 32, "kv_heads": 8, "head_dim": 128, "context_window": 131072, "parallelism": ["tensor", "pipeline"], "source": "Meta Llama 3.1 model card"},
+    "llama-3.1-70b": {"params_b": 70.6, "active_params_b": 70.6, "layers": 80, "kv_heads": 8, "head_dim": 128, "context_window": 131072, "parallelism": ["tensor", "pipeline"], "source": "Meta Llama 3.1 model card"},
+    "llama-3.1-405b": {"params_b": 405.9, "active_params_b": 405.9, "layers": 126, "kv_heads": 8, "head_dim": 128, "context_window": 131072, "parallelism": ["tensor", "pipeline"], "source": "Meta Llama 3.1 model card"},
+    "mistral-7b": {"params_b": 7.24, "active_params_b": 7.24, "layers": 32, "kv_heads": 8, "head_dim": 128, "context_window": 32768, "parallelism": ["tensor"], "source": "Mistral 7B model card"},
+    "mixtral-8x7b": {"params_b": 46.7, "active_params_b": 12.9, "layers": 32, "kv_heads": 8, "head_dim": 128, "context_window": 32768, "parallelism": ["tensor", "expert"], "source": "Mixtral 8x7B model card"},
+    "qwen2.5-32b": {"params_b": 32.8, "active_params_b": 32.8, "layers": 64, "kv_heads": 8, "head_dim": 128, "context_window": 131072, "parallelism": ["tensor", "pipeline"], "source": "Qwen2.5 model card"},
+    "bge-large-embed": {"params_b": 0.335, "active_params_b": 0.335, "layers": 24, "kv_heads": 16, "head_dim": 64, "context_window": 512, "parallelism": [], "source": "BGE model card", "embedding": true}
+  },
+  "hosted": {
+    "hosted-frontier": {"ttft_ms": 600, "prefill_tokens_per_s": 20000, "decode_tokens_per_s": 60, "input_price_per_m": 3.0, "output_price_per_m": 15.0, "context_window": 200000},
+    "hosted-balanced": {"ttft_ms": 400, "prefill_tokens_per_s": 30000, "decode_tokens_per_s": 90, "input_price_per_m": 1.0, "output_price_per_m": 5.0, "context_window": 200000},
+    "hosted-small": {"ttft_ms": 250, "prefill_tokens_per_s": 50000, "decode_tokens_per_s": 150, "input_price_per_m": 0.25, "output_price_per_m": 1.25, "context_window": 128000},
+    "hosted-embedding": {"ttft_ms": 30, "prefill_tokens_per_s": 200000, "decode_tokens_per_s": 0, "input_price_per_m": 0.02, "output_price_per_m": 0.0, "context_window": 8192}
+  },
+  "precision_bytes": {"fp32": 4, "bf16": 2, "fp16": 2, "fp8": 1, "int8": 1, "int4": 0.5}
+}

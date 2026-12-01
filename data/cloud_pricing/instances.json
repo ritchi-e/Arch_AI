@@ -1,0 +1,174 @@
+{
+  "catalog": "cloud_pricing",
+  "version": "2026.1",
+  "effective_date": "2026-01-01",
+  "notes": "Generic on-demand reference prices (USD/hour) for planning. Not a quote from any provider; override per project.",
+  "instances": {
+    "general-2vcpu": {
+      "vcpu": 2,
+      "ram_gb": 8,
+      "price_per_hour": 0.085,
+      "power_w": 60
+    },
+    "general-4vcpu": {
+      "vcpu": 4,
+      "ram_gb": 16,
+      "price_per_hour": 0.17,
+      "power_w": 90
+    },
+    "general-8vcpu": {
+      "vcpu": 8,
+      "ram_gb": 32,
+      "price_per_hour": 0.34,
+      "power_w": 140
+    },
+    "compute-16vcpu": {
+      "vcpu": 16,
+      "ram_gb": 32,
+      "price_per_hour": 0.68,
+      "power_w": 220
+    },
+    "compute-32vcpu": {
+      "vcpu": 32,
+      "ram_gb": 64,
+      "price_per_hour": 1.36,
+      "power_w": 350
+    },
+    "memory-8vcpu-64gb": {
+      "vcpu": 8,
+      "ram_gb": 64,
+      "price_per_hour": 0.5,
+      "power_w": 160
+    },
+    "memory-16vcpu-128gb": {
+      "vcpu": 16,
+      "ram_gb": 128,
+      "price_per_hour": 1.0,
+      "power_w": 250
+    },
+    "db-4vcpu": {
+      "vcpu": 4,
+      "ram_gb": 32,
+      "price_per_hour": 0.36,
+      "power_w": 120
+    },
+    "db-8vcpu": {
+      "vcpu": 8,
+      "ram_gb": 64,
+      "price_per_hour": 0.72,
+      "power_w": 180
+    },
+    "db-16vcpu": {
+      "vcpu": 16,
+      "ram_gb": 128,
+      "price_per_hour": 1.44,
+      "power_w": 280
+    },
+    "db-32vcpu": {
+      "vcpu": 32,
+      "ram_gb": 256,
+      "price_per_hour": 2.88,
+      "power_w": 420
+    },
+    "cache-4gb": {
+      "vcpu": 2,
+      "ram_gb": 4,
+      "price_per_hour": 0.07,
+      "power_w": 40
+    },
+    "cache-16gb": {
+      "vcpu": 4,
+      "ram_gb": 16,
+      "price_per_hour": 0.22,
+      "power_w": 70
+    },
+    "cache-64gb": {
+      "vcpu": 8,
+      "ram_gb": 64,
+      "price_per_hour": 0.87,
+      "power_w": 150
+    },
+    "broker-standard": {
+      "vcpu": 4,
+      "ram_gb": 16,
+      "price_per_hour": 0.21,
+      "power_w": 90
+    },
+    "lb-standard": {
+      "vcpu": 2,
+      "ram_gb": 4,
+      "price_per_hour": 0.025,
+      "power_w": 30
+    },
+    "gateway-standard": {
+      "vcpu": 2,
+      "ram_gb": 4,
+      "price_per_hour": 0.05,
+      "power_w": 40
+    },
+    "search-8vcpu": {
+      "vcpu": 8,
+      "ram_gb": 64,
+      "price_per_hour": 0.6,
+      "power_w": 160
+    },
+    "vector-16vcpu": {
+      "vcpu": 16,
+      "ram_gb": 128,
+      "price_per_hour": 1.1,
+      "power_w": 250
+    }
+  },
+  "managed": {
+    "object_storage_gb_month": 0.023,
+    "egress_gb": 0.09,
+    "inter_region_gb": 0.02,
+    "serverless_gb_second": 1.66667e-05,
+    "serverless_per_million_requests": 0.2,
+    "block_storage_gb_month": 0.1
+  },
+  "regions": {
+    "us-east": {
+      "price_multiplier": 1.0,
+      "electricity_price_per_kwh": 0.09,
+      "pue": 1.3,
+      "carbon_g_per_kwh": 380
+    },
+    "us-west": {
+      "price_multiplier": 1.05,
+      "electricity_price_per_kwh": 0.14,
+      "pue": 1.25,
+      "carbon_g_per_kwh": 240
+    },
+    "eu-west": {
+      "price_multiplier": 1.1,
+      "electricity_price_per_kwh": 0.22,
+      "pue": 1.3,
+      "carbon_g_per_kwh": 280
+    },
+    "eu-north": {
+      "price_multiplier": 1.08,
+      "electricity_price_per_kwh": 0.08,
+      "pue": 1.15,
+      "carbon_g_per_kwh": 40
+    },
+    "mumbai": {
+      "price_multiplier": 1.04,
+      "electricity_price_per_kwh": 0.1,
+      "pue": 1.5,
+      "carbon_g_per_kwh": 700
+    },
+    "singapore": {
+      "price_multiplier": 1.12,
+      "electricity_price_per_kwh": 0.18,
+      "pue": 1.4,
+      "carbon_g_per_kwh": 470
+    },
+    "tokyo": {
+      "price_multiplier": 1.15,
+      "electricity_price_per_kwh": 0.2,
+      "pue": 1.35,
+      "carbon_g_per_kwh": 460
+    }
+  }
+}

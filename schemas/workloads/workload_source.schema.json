@@ -1,0 +1,297 @@
+{
+  "$defs": {
+    "AIWorkload": {
+      "properties": {
+        "input_tokens": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "output_tokens": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "multimodal_payload_kb": {
+          "default": 0,
+          "title": "Multimodal Payload Kb",
+          "type": "number"
+        }
+      },
+      "title": "AIWorkload",
+      "type": "object"
+    },
+    "Distribution": {
+      "description": "A configurable random distribution.\n\nUnits are whatever the owning field documents (usually milliseconds or tokens).\n``cv`` is the coefficient of variation (std / mean) used by normal and lognormal.",
+      "properties": {
+        "type": {
+          "default": "constant",
+          "enum": [
+            "constant",
+            "normal",
+            "lognormal",
+            "exponential",
+            "uniform",
+            "empirical"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "mean": {
+          "default": 0.0,
+          "title": "Mean",
+          "type": "number"
+        },
+        "cv": {
+          "default": 0.0,
+          "title": "Cv",
+          "type": "number"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "samples": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Samples"
+        }
+      },
+      "title": "Distribution",
+      "type": "object"
+    },
+    "TrafficPattern": {
+      "properties": {
+        "type": {
+          "default": "constant",
+          "enum": [
+            "constant",
+            "ramp",
+            "spike",
+            "periodic",
+            "random",
+            "flash_crowd",
+            "custom",
+            "step"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "rps": {
+          "default": 100,
+          "description": "Base requests per second",
+          "minimum": 0,
+          "title": "Rps",
+          "type": "number"
+        },
+        "peak_rps": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Peak rate for ramp/spike/periodic/flash_crowd",
+          "title": "Peak Rps"
+        },
+        "start_s": {
+          "default": 0,
+          "title": "Start S",
+          "type": "number"
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Ramp length, spike length or period",
+          "title": "Duration S"
+        },
+        "steps": {
+          "default": 5,
+          "description": "Number of steps for the 'step' pattern",
+          "minimum": 1,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "noise": {
+          "default": 0.2,
+          "description": "Relative noise for the 'random' pattern",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Noise",
+          "type": "number"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Custom (time_s, rps) series, linearly interpolated",
+          "title": "Points"
+        }
+      },
+      "title": "TrafficPattern",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "id": {
+      "default": "default",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+    },
+    "entry_node": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Client node id; defaults to every client node",
+      "title": "Entry Node"
+    },
+    "mode": {
+      "default": "open",
+      "enum": [
+        "open",
+        "closed"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "pattern": {
+      "$ref": "#/$defs/TrafficPattern"
+    },
+    "concurrent_users": {
+      "default": 100,
+      "description": "Closed-loop users",
+      "minimum": 1,
+      "title": "Concurrent Users",
+      "type": "integer"
+    },
+    "think_time_ms": {
+      "$ref": "#/$defs/Distribution"
+    },
+    "request_size_kb": {
+      "$ref": "#/$defs/Distribution"
+    },
+    "response_size_kb": {
+      "$ref": "#/$defs/Distribution"
+    },
+    "read_ratio": {
+      "default": 0.8,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Read Ratio",
+      "type": "number"
+    },
+    "arrival": {
+      "default": "poisson",
+      "enum": [
+        "poisson",
+        "deterministic"
+      ],
+      "title": "Arrival",
+      "type": "string"
+    },
+    "ai": {
+      "$ref": "#/$defs/AIWorkload"
+    },
+    "regions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Geographic distribution: region -> share",
+      "title": "Regions"
+    },
+    "replay": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Recorded arrival timestamps (s) to replay",
+      "title": "Replay"
+    }
+  },
+  "title": "WorkloadSource",
+  "type": "object"
+}

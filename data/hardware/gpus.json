@@ -1,0 +1,15 @@
+{
+  "catalog": "gpus",
+  "version": "2026.1",
+  "notes": "Vendor datasheet peak figures (dense, no sparsity). Prices are illustrative market reference points for planning only; override them with your own quotes. Simulation outputs derived from these values are model-based estimates, not measurements.",
+  "items": {
+    "H100-SXM": {"manufacturer": "NVIDIA", "memory_gb": 80, "memory_bandwidth_gbps": 3350, "bf16_tflops": 989, "fp8_tflops": 1979, "int4_tops": 1979, "interconnect": "NVLink 900 GB/s", "tdp_w": 700, "rental_per_hour": 2.8, "acquisition_price": 30000, "source": "NVIDIA H100 datasheet"},
+    "H200-SXM": {"manufacturer": "NVIDIA", "memory_gb": 141, "memory_bandwidth_gbps": 4800, "bf16_tflops": 989, "fp8_tflops": 1979, "int4_tops": 1979, "interconnect": "NVLink 900 GB/s", "tdp_w": 700, "rental_per_hour": 3.6, "acquisition_price": 35000, "source": "NVIDIA H200 datasheet"},
+    "B200": {"manufacturer": "NVIDIA", "memory_gb": 192, "memory_bandwidth_gbps": 8000, "bf16_tflops": 2250, "fp8_tflops": 4500, "int4_tops": 9000, "interconnect": "NVLink 1800 GB/s", "tdp_w": 1000, "rental_per_hour": 5.5, "acquisition_price": 45000, "source": "NVIDIA B200 datasheet"},
+    "A100-80GB": {"manufacturer": "NVIDIA", "memory_gb": 80, "memory_bandwidth_gbps": 2039, "bf16_tflops": 312, "fp8_tflops": 312, "int4_tops": 1248, "interconnect": "NVLink 600 GB/s", "tdp_w": 400, "rental_per_hour": 1.6, "acquisition_price": 15000, "source": "NVIDIA A100 datasheet"},
+    "L40S": {"manufacturer": "NVIDIA", "memory_gb": 48, "memory_bandwidth_gbps": 864, "bf16_tflops": 362, "fp8_tflops": 733, "int4_tops": 733, "interconnect": "PCIe Gen4", "tdp_w": 350, "rental_per_hour": 1.0, "acquisition_price": 9000, "source": "NVIDIA L40S datasheet"},
+    "L4": {"manufacturer": "NVIDIA", "memory_gb": 24, "memory_bandwidth_gbps": 300, "bf16_tflops": 121, "fp8_tflops": 242, "int4_tops": 242, "interconnect": "PCIe Gen4", "tdp_w": 72, "rental_per_hour": 0.7, "acquisition_price": 2500, "source": "NVIDIA L4 datasheet"},
+    "A10G": {"manufacturer": "NVIDIA", "memory_gb": 24, "memory_bandwidth_gbps": 600, "bf16_tflops": 125, "fp8_tflops": 125, "int4_tops": 250, "interconnect": "PCIe Gen4", "tdp_w": 300, "rental_per_hour": 1.0, "acquisition_price": 3500, "source": "NVIDIA A10 datasheet"},
+    "MI300X": {"manufacturer": "AMD", "memory_gb": 192, "memory_bandwidth_gbps": 5300, "bf16_tflops": 1307, "fp8_tflops": 2615, "int4_tops": 2615, "interconnect": "Infinity Fabric 896 GB/s", "tdp_w": 750, "rental_per_hour": 2.6, "acquisition_price": 20000, "source": "AMD Instinct MI300X datasheet"}
+  }
+}

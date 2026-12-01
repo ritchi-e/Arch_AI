@@ -1,0 +1,216 @@
+{
+  "name": "RAG chatbot",
+  "description": "Retrieval-augmented generation with guardrails.",
+  "nodes": [
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Chat users",
+      "config": {
+        "rps": 40,
+        "ai_requests": true
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "gw",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "config": {},
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "chat",
+      "type": "app_server",
+      "name": "Chat Service",
+      "config": {
+        "replicas": 2,
+        "blocking_io": false,
+        "workers_per_replica": 500,
+        "service_time_ms": {
+          "type": "lognormal",
+          "mean": 5,
+          "cv": 0.4
+        }
+      },
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "guard",
+      "type": "guardrail_service",
+      "name": "Guardrails",
+      "config": {
+        "replicas": 2
+      },
+      "position": {
+        "x": 810,
+        "y": 60
+      }
+    },
+    {
+      "id": "rag",
+      "type": "rag_pipeline",
+      "name": "RAG Pipeline",
+      "config": {
+        "retrieved_context_tokens": 2500
+      },
+      "position": {
+        "x": 810,
+        "y": 180
+      }
+    },
+    {
+      "id": "embed",
+      "type": "embedding_model",
+      "name": "Embeddings",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 60
+      }
+    },
+    {
+      "id": "vdb",
+      "type": "vector_db",
+      "name": "Vector DB",
+      "config": {
+        "vectors_millions": 50,
+        "replicas": 2
+      },
+      "position": {
+        "x": 1060,
+        "y": 180
+      }
+    },
+    {
+      "id": "rerank",
+      "type": "reranker",
+      "name": "Reranker",
+      "config": {
+        "replicas": 2
+      },
+      "position": {
+        "x": 1060,
+        "y": 300
+      }
+    },
+    {
+      "id": "llm",
+      "type": "llm",
+      "name": "LLM",
+      "config": {
+        "model": "hosted-balanced",
+        "max_concurrency": 200
+      },
+      "position": {
+        "x": 1060,
+        "y": 420
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "users--gw",
+      "source": "users",
+      "target": "gw",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "gw--chat",
+      "source": "gw",
+      "target": "chat",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "chat--guard",
+      "source": "chat",
+      "target": "guard",
+      "type": "http",
+      "config": {
+        "order": 0
+      }
+    },
+    {
+      "id": "chat--rag",
+      "source": "chat",
+      "target": "rag",
+      "type": "http",
+      "config": {
+        "order": 1
+      }
+    },
+    {
+      "id": "rag--embed",
+      "source": "rag",
+      "target": "embed",
+      "type": "inference",
+      "config": {
+        "order": 0
+      }
+    },
+    {
+      "id": "rag--vdb",
+      "source": "rag",
+      "target": "vdb",
+      "type": "database_query",
+      "config": {
+        "order": 1
+      }
+    },
+    {
+      "id": "rag--rerank",
+      "source": "rag",
+      "target": "rerank",
+      "type": "inference",
+      "config": {
+        "order": 2
+      }
+    },
+    {
+      "id": "rag--llm",
+      "source": "rag",
+      "target": "llm",
+      "type": "inference",
+      "config": {
+        "order": 3,
+        "timeout_ms": 60000
+      }
+    }
+  ],
+  "simulation": {
+    "duration_s": 120,
+    "workloads": [
+      {
+        "id": "chat",
+        "entry_node": "users",
+        "pattern": {
+          "type": "constant",
+          "rps": 40
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 400,
+            "cv": 0.5
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 350,
+            "cv": 0.5
+          }
+        }
+      }
+    ]
+  }
+}

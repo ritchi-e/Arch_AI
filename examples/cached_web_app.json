@@ -1,0 +1,208 @@
+{
+  "name": "Cached web application",
+  "description": "CDN, gateway, cache-aside, read replica and asynchronous event processing via Kafka.",
+  "nodes": [
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Web users",
+      "config": {
+        "rps": 1500,
+        "read_ratio": 0.9
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "cdn",
+      "type": "cdn",
+      "name": "CDN",
+      "config": {
+        "hit_ratio": 0.6
+      },
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "gw",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "config": {},
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "lb",
+      "type": "load_balancer",
+      "name": "Load Balancer",
+      "config": {
+        "strategy": "least_connections"
+      },
+      "position": {
+        "x": 810,
+        "y": 60
+      }
+    },
+    {
+      "id": "api",
+      "type": "app_server",
+      "name": "API Service",
+      "config": {
+        "replicas": 4,
+        "workers_per_replica": 32,
+        "instance_type": "general-8vcpu"
+      },
+      "position": {
+        "x": 1060,
+        "y": 60
+      }
+    },
+    {
+      "id": "cache",
+      "type": "redis",
+      "name": "Redis",
+      "config": {
+        "hit_ratio": 0.85
+      },
+      "position": {
+        "x": 1310,
+        "y": 60
+      }
+    },
+    {
+      "id": "db",
+      "type": "postgres",
+      "name": "PostgreSQL",
+      "config": {
+        "read_replicas": 1,
+        "max_connections": 100
+      },
+      "position": {
+        "x": 1310,
+        "y": 180
+      }
+    },
+    {
+      "id": "events",
+      "type": "kafka",
+      "name": "Kafka",
+      "config": {
+        "partitions": 12,
+        "consumers": 12
+      },
+      "position": {
+        "x": 1310,
+        "y": 300
+      }
+    },
+    {
+      "id": "workers",
+      "type": "distributed_workers",
+      "name": "Event Workers",
+      "config": {
+        "replicas": 3,
+        "workers_per_replica": 4,
+        "service_time_ms": {
+          "type": "lognormal",
+          "mean": 40,
+          "cv": 0.6
+        }
+      },
+      "position": {
+        "x": 1560,
+        "y": 60
+      }
+    },
+    {
+      "id": "s3",
+      "type": "object_storage",
+      "name": "Object Storage",
+      "config": {
+        "stored_tb": 20
+      },
+      "position": {
+        "x": 1810,
+        "y": 60
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "users--cdn",
+      "source": "users",
+      "target": "cdn",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "cdn--gw",
+      "source": "cdn",
+      "target": "gw",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "gw--lb",
+      "source": "gw",
+      "target": "lb",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "lb--api",
+      "source": "lb",
+      "target": "api",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "api--cache",
+      "source": "api",
+      "target": "cache",
+      "type": "cache_access",
+      "config": {
+        "order": 0
+      }
+    },
+    {
+      "id": "api--db",
+      "source": "api",
+      "target": "db",
+      "type": "database_query",
+      "config": {
+        "order": 1,
+        "timeout_ms": 1000
+      }
+    },
+    {
+      "id": "api--events",
+      "source": "api",
+      "target": "events",
+      "type": "message_publish",
+      "config": {
+        "order": 2,
+        "condition": "write"
+      }
+    },
+    {
+      "id": "events--workers",
+      "source": "events",
+      "target": "workers",
+      "type": "message_consume",
+      "config": {}
+    },
+    {
+      "id": "workers--s3",
+      "source": "workers",
+      "target": "s3",
+      "type": "storage_access",
+      "config": {}
+    }
+  ]
+}

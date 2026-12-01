@@ -1,0 +1,42 @@
+{
+  "id": "scale-web-tier",
+  "title": "Scale the web tier",
+  "tags": [
+    "capacity",
+    "queueing"
+  ],
+  "summary": "Serve 1,200 req/s with p99 under 150 ms without overspending.",
+  "description": "Three app servers behind a load balancer saturate well below the target load. Find the bottleneck, add just enough capacity and keep the bill under $3/hour.",
+  "template": "first_experiment",
+  "simulation": {
+    "duration_s": 60,
+    "warmup_s": 10,
+    "workloads": [
+      {
+        "id": "steady",
+        "entry_node": "client",
+        "pattern": {
+          "type": "constant",
+          "rps": 1200
+        }
+      }
+    ]
+  },
+  "goals": [
+    {
+      "metric": "latency_p99_ms",
+      "op": "<=",
+      "value": 150
+    },
+    {
+      "metric": "error_rate",
+      "op": "<=",
+      "value": 0.001
+    },
+    {
+      "metric": "hourly_cost",
+      "op": "<=",
+      "value": 3.0
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "drain-the-backlog",
+  "title": "Drain the event backlog",
+  "tags": [
+    "kafka",
+    "async"
+  ],
+  "summary": "A write burst floods Kafka. Keep end-to-end async latency p99 under 2 s.",
+  "description": "Writes are published to Kafka and processed by workers. Size partitions, consumers and workers so consumer lag stays bounded through a write spike.",
+  "template": "cached_web_app",
+  "simulation": {
+    "duration_s": 90,
+    "warmup_s": 5,
+    "workloads": [
+      {
+        "id": "burst",
+        "entry_node": "users",
+        "read_ratio": 0.5,
+        "pattern": {
+          "type": "spike",
+          "rps": 800,
+          "peak_rps": 2400,
+          "start_s": 30,
+          "duration_s": 20
+        }
+      }
+    ]
+  },
+  "goals": [
+    {
+      "metric": "async_latency_p99_ms",
+      "op": "<=",
+      "value": 2000
+    },
+    {
+      "metric": "error_rate",
+      "op": "<=",
+      "value": 0.001
+    }
+  ]
+}

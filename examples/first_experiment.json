@@ -1,0 +1,157 @@
+{
+  "name": "First experiment: LB + 3 app servers + DB",
+  "description": "Task 8 validation architecture. Ramp traffic to observe app-server saturation, database saturation and tail-latency growth.",
+  "nodes": [
+    {
+      "id": "client",
+      "type": "client",
+      "name": "Users",
+      "config": {
+        "rps": 400
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "lb",
+      "type": "load_balancer",
+      "name": "Load Balancer",
+      "config": {},
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "app1",
+      "type": "app_server",
+      "name": "App Server 1",
+      "config": {
+        "workers_per_replica": 8,
+        "service_time_ms": {
+          "type": "lognormal",
+          "mean": 15,
+          "cv": 0.5
+        }
+      },
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "app2",
+      "type": "app_server",
+      "name": "App Server 2",
+      "config": {
+        "workers_per_replica": 8,
+        "service_time_ms": {
+          "type": "lognormal",
+          "mean": 15,
+          "cv": 0.5
+        }
+      },
+      "position": {
+        "x": 560,
+        "y": 180
+      }
+    },
+    {
+      "id": "app3",
+      "type": "app_server",
+      "name": "App Server 3",
+      "config": {
+        "workers_per_replica": 8,
+        "service_time_ms": {
+          "type": "lognormal",
+          "mean": 15,
+          "cv": 0.5
+        }
+      },
+      "position": {
+        "x": 560,
+        "y": 300
+      }
+    },
+    {
+      "id": "db",
+      "type": "postgres",
+      "name": "PostgreSQL",
+      "config": {
+        "max_connections": 24
+      },
+      "position": {
+        "x": 810,
+        "y": 60
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "client--lb",
+      "source": "client",
+      "target": "lb",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "lb--app1",
+      "source": "lb",
+      "target": "app1",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "app1--db",
+      "source": "app1",
+      "target": "db",
+      "type": "database_query",
+      "config": {}
+    },
+    {
+      "id": "lb--app2",
+      "source": "lb",
+      "target": "app2",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "app2--db",
+      "source": "app2",
+      "target": "db",
+      "type": "database_query",
+      "config": {}
+    },
+    {
+      "id": "lb--app3",
+      "source": "lb",
+      "target": "app3",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "app3--db",
+      "source": "app3",
+      "target": "db",
+      "type": "database_query",
+      "config": {}
+    }
+  ],
+  "simulation": {
+    "duration_s": 120,
+    "warmup_s": 5,
+    "workloads": [
+      {
+        "id": "ramp",
+        "entry_node": "client",
+        "pattern": {
+          "type": "ramp",
+          "rps": 200,
+          "peak_rps": 1600
+        }
+      }
+    ]
+  }
+}

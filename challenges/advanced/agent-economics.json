@@ -1,0 +1,54 @@
+{
+  "id": "agent-economics",
+  "title": "Affordable multi-agent research",
+  "tags": [
+    "agents",
+    "cost"
+  ],
+  "summary": "Run 2 research workflows/s with p95 under 60 s and under $150/hour.",
+  "description": "Supervisor plus three agents. Use model routing, fewer model calls, parallelism and concurrency limits to cut cost without blowing the latency target.",
+  "template": "multi_agent",
+  "simulation": {
+    "duration_s": 240,
+    "warmup_s": 30,
+    "workloads": [
+      {
+        "id": "tasks",
+        "entry_node": "users",
+        "pattern": {
+          "type": "constant",
+          "rps": 2
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 1500,
+            "cv": 0.5
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 400,
+            "cv": 0.5
+          }
+        }
+      }
+    ]
+  },
+  "goals": [
+    {
+      "metric": "latency_p95_ms",
+      "op": "<=",
+      "value": 60000
+    },
+    {
+      "metric": "error_rate",
+      "op": "<=",
+      "value": 0.01
+    },
+    {
+      "metric": "hourly_cost",
+      "op": "<=",
+      "value": 150
+    }
+  ]
+}

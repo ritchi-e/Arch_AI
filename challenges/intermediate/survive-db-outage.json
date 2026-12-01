@@ -1,0 +1,46 @@
+{
+  "id": "survive-db-outage",
+  "title": "Survive a database outage",
+  "tags": [
+    "resilience",
+    "failure"
+  ],
+  "summary": "The primary database crashes for 20 s under load. Keep the error rate below 2%.",
+  "description": "Use caching, replicas, timeouts, retries and circuit breakers so that users barely notice a 20-second database crash.",
+  "template": "cached_web_app",
+  "simulation": {
+    "duration_s": 90,
+    "warmup_s": 10,
+    "workloads": [
+      {
+        "id": "web",
+        "entry_node": "users",
+        "read_ratio": 0.9,
+        "pattern": {
+          "type": "constant",
+          "rps": 1500
+        }
+      }
+    ],
+    "failures": [
+      {
+        "kind": "crash",
+        "target": "db",
+        "at_s": 30,
+        "duration_s": 20
+      }
+    ]
+  },
+  "goals": [
+    {
+      "metric": "error_rate",
+      "op": "<=",
+      "value": 0.02
+    },
+    {
+      "metric": "latency_p99_ms",
+      "op": "<=",
+      "value": 250
+    }
+  ]
+}

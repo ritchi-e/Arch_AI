@@ -1,0 +1,54 @@
+{
+  "id": "serve-llama-70b",
+  "title": "Serve Llama 70B at 25 req/s",
+  "tags": [
+    "gpu",
+    "llm-serving"
+  ],
+  "summary": "Hit p95 under 15 s at 25 req/s for 2k-token prompts, for less than $120/hour.",
+  "description": "Choose GPU model, count, tensor parallelism, precision and KV-cache settings. Costs use catalogue rental prices; performance uses the analytical serving model.",
+  "template": "self_hosted_llm",
+  "simulation": {
+    "duration_s": 120,
+    "warmup_s": 20,
+    "workloads": [
+      {
+        "id": "inference",
+        "entry_node": "apps",
+        "pattern": {
+          "type": "constant",
+          "rps": 25
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 2000,
+            "cv": 0.6
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 300,
+            "cv": 0.5
+          }
+        }
+      }
+    ]
+  },
+  "goals": [
+    {
+      "metric": "latency_p95_ms",
+      "op": "<=",
+      "value": 15000
+    },
+    {
+      "metric": "error_rate",
+      "op": "<=",
+      "value": 0.005
+    },
+    {
+      "metric": "hourly_cost",
+      "op": "<=",
+      "value": 120
+    }
+  ]
+}

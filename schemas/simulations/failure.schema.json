@@ -1,0 +1,72 @@
+{
+  "properties": {
+    "id": {
+      "default": "",
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "default": "crash",
+      "enum": [
+        "crash",
+        "degrade",
+        "partition",
+        "capacity_loss",
+        "region_failure"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "target": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Component id (or edge id for partition)",
+      "title": "Target"
+    },
+    "region": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Region"
+    },
+    "at_s": {
+      "default": 0,
+      "title": "At S",
+      "type": "number"
+    },
+    "duration_s": {
+      "default": 30,
+      "title": "Duration S",
+      "type": "number"
+    },
+    "latency_multiplier": {
+      "default": 5.0,
+      "minimum": 1,
+      "title": "Latency Multiplier",
+      "type": "number"
+    },
+    "capacity_fraction": {
+      "default": 0.5,
+      "description": "Fraction of capacity lost for capacity_loss",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Capacity Fraction",
+      "type": "number"
+    }
+  },
+  "title": "FailureSpec",
+  "type": "object"
+}

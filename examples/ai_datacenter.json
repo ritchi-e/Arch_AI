@@ -1,0 +1,179 @@
+{
+  "name": "AI data centre (owned)",
+  "description": "Owned GPU capacity in Mumbai: racks, power, cooling, training and serving. Use with Data-centre Economics.",
+  "nodes": [
+    {
+      "id": "region",
+      "type": "datacenter_region",
+      "name": "Mumbai DC",
+      "config": {
+        "region": "mumbai",
+        "deployment": "owned"
+      },
+      "metadata": {
+        "size": {
+          "width": 720,
+          "height": 310
+        }
+      },
+      "position": {
+        "x": 60,
+        "y": 240
+      }
+    },
+    {
+      "id": "rack1",
+      "type": "gpu_rack",
+      "name": "GPU Rack 1",
+      "config": {},
+      "parent_id": "region",
+      "metadata": {
+        "size": {
+          "width": 280,
+          "height": 200
+        }
+      },
+      "position": {
+        "x": 30,
+        "y": 50
+      }
+    },
+    {
+      "id": "rack2",
+      "type": "gpu_rack",
+      "name": "GPU Rack 2",
+      "config": {},
+      "parent_id": "region",
+      "metadata": {
+        "size": {
+          "width": 280,
+          "height": 160
+        }
+      },
+      "position": {
+        "x": 30,
+        "y": 50
+      }
+    },
+    {
+      "id": "pdu",
+      "type": "pdu",
+      "name": "PDU",
+      "config": {
+        "capacity_kw": 100
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 30,
+        "y": 50
+      }
+    },
+    {
+      "id": "ups",
+      "type": "ups",
+      "name": "UPS",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 250,
+        "y": 50
+      }
+    },
+    {
+      "id": "cooling",
+      "type": "cooling_system",
+      "name": "Liquid Cooling",
+      "config": {
+        "cooling_type": "direct_liquid",
+        "cop": 6
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 470,
+        "y": 50
+      }
+    },
+    {
+      "id": "ib",
+      "type": "infiniband",
+      "name": "InfiniBand Fabric",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 30,
+        "y": 160
+      }
+    },
+    {
+      "id": "train",
+      "type": "training_workload",
+      "name": "Pretraining job",
+      "config": {
+        "gpu_count": 32,
+        "hosting": "self_hosted"
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 250,
+        "y": 160
+      }
+    },
+    {
+      "id": "clients",
+      "type": "client",
+      "name": "Product traffic",
+      "config": {
+        "rps": 30,
+        "ai_requests": true
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "gw",
+      "type": "inference_gateway",
+      "name": "Inference Gateway",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 470,
+        "y": 160
+      }
+    },
+    {
+      "id": "serve",
+      "type": "gpu_server",
+      "name": "Serving node",
+      "config": {
+        "gpu_count": 8,
+        "model": "llama-3.1-70b",
+        "tensor_parallel": 2,
+        "precision": "fp8",
+        "hosting": "self_hosted"
+      },
+      "parent_id": "rack1",
+      "position": {
+        "x": 30,
+        "y": 50
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "clients--gw",
+      "source": "clients",
+      "target": "gw",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "gw--serve",
+      "source": "gw",
+      "target": "serve",
+      "type": "inference",
+      "config": {}
+    }
+  ]
+}

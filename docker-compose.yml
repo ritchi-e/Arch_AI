@@ -1,0 +1,38 @@
+# ArchSim AI: API (serves the built web app) + PostgreSQL + Redis.
+#   docker compose up --build      ->  http://localhost:8000
+services:
+  web:
+    build: { context: ., dockerfile: infrastructure/docker/web.Dockerfile }
+    image: archsim-web-build
+    profiles: ["build"]
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+      additional_contexts:
+        web: "service:web"
+    environment:
+      DATABASE_URL: postgresql+psycopg://archsim:archsim@postgres:5432/archsim
+      REDIS_URL: redis://redis:6379/0
+      ARCHSIM_SECRET_KEY: ${ARCHSIM_SECRET_KEY:-change-me-in-production}
+      ARCHSIM_WORKER_MODE: process
+      ARCHSIM_MAX_CONCURRENT_RUNS: "4"
+      ARCHSIM_ALLOW_REAL_EXECUTION: "0"   # enable deliberately; real adapters call real software
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  postgres:
+    image: postgres:17
+    environment: { POSTGRES_USER: archsim, POSTGRES_PASSWORD: archsim, POSTGRES_DB: archsim }
+    volumes: ["pgdata:/var/lib/postgresql/data", "./infrastructure/postgres:/docker-entrypoint-initdb.d:ro"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U archsim"], interval: 3s, retries: 20 }
+
+  redis:
+    image: redis:7
+
+volumes:
+  pgdata:

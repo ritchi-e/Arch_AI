@@ -1,0 +1,94 @@
+{
+  "id": "add-a-cache",
+  "title": "Take load off the database",
+  "tags": [
+    "caching"
+  ],
+  "summary": "A read-heavy API overwhelms PostgreSQL. Bring database utilisation under 60%.",
+  "architecture": {
+    "name": "Read-heavy API",
+    "nodes": [
+      {
+        "id": "client",
+        "type": "client",
+        "name": "Users",
+        "position": {
+          "x": 40,
+          "y": 120
+        }
+      },
+      {
+        "id": "api",
+        "type": "app_server",
+        "name": "API",
+        "config": {
+          "replicas": 4,
+          "workers_per_replica": 64
+        },
+        "position": {
+          "x": 300,
+          "y": 120
+        }
+      },
+      {
+        "id": "db",
+        "type": "postgres",
+        "name": "PostgreSQL",
+        "config": {
+          "max_connections": 30
+        },
+        "position": {
+          "x": 560,
+          "y": 120
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c-api",
+        "source": "client",
+        "target": "api",
+        "type": "http"
+      },
+      {
+        "id": "api-db",
+        "source": "api",
+        "target": "db",
+        "type": "database_query"
+      }
+    ]
+  },
+  "description": "95% of requests are reads. Reduce database utilisation below 60% and p99 below 60 ms.",
+  "simulation": {
+    "duration_s": 60,
+    "warmup_s": 10,
+    "workloads": [
+      {
+        "id": "reads",
+        "entry_node": "client",
+        "read_ratio": 0.95,
+        "pattern": {
+          "type": "constant",
+          "rps": 6000
+        }
+      }
+    ]
+  },
+  "goals": [
+    {
+      "metric": "component:db:utilisation_avg",
+      "op": "<=",
+      "value": 0.6
+    },
+    {
+      "metric": "latency_p99_ms",
+      "op": "<=",
+      "value": 60
+    },
+    {
+      "metric": "error_rate",
+      "op": "<=",
+      "value": 0.001
+    }
+  ]
+}
