@@ -2,11 +2,11 @@ import type { Edge, Node } from "@xyflow/react";
 import type { CEdge, CNode, ComponentType, Graph } from "../services/types";
 
 export const CATEGORY_COLORS: Record<string, string> = {
-  traditional: "#38bdf8",
-  ai: "#a78bfa",
-  compute: "#34d399",
-  network: "#fbbf24",
-  datacenter: "#f472b6",
+  traditional: "#0071e3",
+  ai: "#6e56cf",
+  compute: "#16794b",
+  network: "#c26a00",
+  datacenter: "#be3455",
 };
 
 export const ASYNC_EDGES = new Set(["message_publish", "message_consume"]);

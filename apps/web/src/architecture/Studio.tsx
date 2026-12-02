@@ -4,6 +4,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  IconArrowLeft, IconArrowRight, IconChevronDown, IconCopy, IconDownload, IconPanelBottom,
+  IconPanelRight, IconPlus, IconShieldCheck, IconSidebar, IconUpload,
+} from "../components/Icons";
 import { Empty, Modal, Spinner, ago } from "../components/ui";
 import { useArchitectures, useTypes } from "../hooks/queries";
 import { api, download, simSocket } from "../services/api";
@@ -41,7 +45,11 @@ function groupAt(point: { x: number; y: number }, nodes: ArchNode[], exclude?: s
   return best;
 }
 
-function Canvas({ onStart }: { onStart: (o: any) => void }) {
+function Canvas({
+  onStart, showBottom, setShowBottom,
+}: {
+  onStart: (o: any) => void; showBottom: boolean; setShowBottom: (v: boolean) => void;
+}) {
   const s = useStudio();
   const rf = useReactFlow();
   const wrap = useRef<HTMLDivElement>(null);
@@ -90,7 +98,10 @@ function Canvas({ onStart }: { onStart: (o: any) => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest("input,select,textarea");
-      if ((e.metaKey || e.ctrlKey) && e.key === "d" && !typing && s.selectedNode) { e.preventDefault(); s.duplicateNode(s.selectedNode); }
+      if ((e.metaKey || e.ctrlKey) && e.key === "d" && !typing && s.selectedNode) {
+        e.preventDefault();
+        s.duplicateNode(s.selectedNode);
+      }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
@@ -98,22 +109,53 @@ function Canvas({ onStart }: { onStart: (o: any) => void }) {
 
   return (
     <div className="studio-main">
-      <div className="canvas" ref={wrap} onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
+      <div
+        className="canvas"
+        ref={wrap}
+        onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }}
+        onDrop={onDrop}
+      >
         <ReactFlow
-          nodes={s.nodes} edges={s.edges} nodeTypes={nodeTypes}
-          onNodesChange={s.onNodesChange} onEdgesChange={s.onEdgesChange} onConnect={s.connect}
-          onNodeClick={(_, n) => s.select(n.id)} onEdgeClick={(_, e) => s.select(null, e.id)} onPaneClick={() => s.select(null)}
+          nodes={s.nodes}
+          edges={s.edges}
+          nodeTypes={nodeTypes}
+          onNodesChange={s.onNodesChange}
+          onEdgesChange={s.onEdgesChange}
+          onConnect={s.connect}
+          onNodeClick={(_, n) => s.select(n.id)}
+          onEdgeClick={(_, e) => s.select(null, e.id)}
+          onPaneClick={() => s.select(null)}
           onNodeDragStop={onNodeDragStop}
-          deleteKeyCode={["Backspace", "Delete"]} fitView minZoom={0.1} maxZoom={2.5}
-          defaultEdgeOptions={{ type: "default" }} proOptions={{ hideAttribution: true }}
+          deleteKeyCode={["Backspace", "Delete"]}
+          fitView
+          minZoom={0.1}
+          maxZoom={2.5}
+          defaultEdgeOptions={{ type: "default" }}
+          proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--grid-dot)" />
-          <MiniMap pannable zoomable style={{ width: 150, height: 96 }} nodeColor={(n: any) => CATEGORY_COLORS[n.data?.meta?.category ?? "traditional"]} maskColor="rgba(10,12,20,0.7)" />
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1.1} color="#d1d1d6" />
+          <MiniMap
+            pannable
+            zoomable
+            style={{ width: 152, height: 96 }}
+            nodeColor={(n: any) => CATEGORY_COLORS[n.data?.meta?.category ?? "traditional"]}
+            maskColor="rgba(245, 245, 247, 0.72)"
+          />
           <Controls showInteractive={false} />
         </ReactFlow>
-        {!s.nodes.length && <div className="canvas-empty">Drag components from the library to start designing.</div>}
+        {!s.nodes.length && (
+          <div className="canvas-empty">
+            <div className="canvas-empty-pill">Drag components from the library to begin designing</div>
+          </div>
+        )}
       </div>
-      <BottomPanel onStart={onStart} tab={tab} setTab={setTab} />
+      <BottomPanel
+        onStart={onStart}
+        tab={tab}
+        setTab={setTab}
+        collapsed={!showBottom}
+        onToggle={() => setShowBottom(!showBottom)}
+      />
     </div>
   );
 }
@@ -123,44 +165,114 @@ function ArchitecturePicker({ pid }: { pid: string }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [tpls, setTpls] = useState<any[]>([]);
-  useEffect(() => { api.templates().then(setTpls); }, []);
+  useEffect(() => { api.templates().then(setTpls).catch(() => {}); }, []);
+
   const create = async (template?: string) => {
-    const a = await api.createArchitecture(pid, template ? { template } : { name: "New architecture", graph: { name: "New architecture", nodes: [], edges: [] } });
+    const a = await api.createArchitecture(
+      pid,
+      template ? { template } : { name: "Untitled architecture", graph: { name: "Untitled architecture", nodes: [], edges: [] } },
+    );
     qc.invalidateQueries({ queryKey: ["architectures", pid] });
     nav(`/p/${pid}/studio/${a.id}`);
   };
+
   if (isLoading) return <div className="page"><Spinner /></div>;
+
   return (
     <div className="page">
-      <h2>Architecture Studio</h2>
-      <div className="grid3">
-        {data?.map((a) => (
-          <Link key={a.id} to={`/p/${pid}/studio/${a.id}`} className="card link">
-            <h3>{a.name}</h3>
-            <div className="muted small">v{a.active_version?.version_number} · {a.active_version?.components} components · {a.version_count} versions</div>
-          </Link>
-        ))}
-        <button className="card link new" onClick={() => create()}><h3>+ Blank architecture</h3><div className="muted small">Start from an empty canvas</div></button>
-      </div>
-      <h3 className="mt">Start from a template</h3>
-      <div className="grid3">
-        {tpls.map((t) => (
-          <button key={t.id} className="card link" onClick={() => create(t.id)}>
-            <h3>{t.name}</h3><p className="muted small">{t.description}</p><div className="muted small">{t.components} components</div>
+      <header className="page-h">
+        <div>
+          <h1 className="page-title">Studio</h1>
+          <p className="page-sub">Select an architecture to edit or create a new design from a reference topology.</p>
+        </div>
+        <button type="button" className="btn primary" onClick={() => create()}>
+          <IconPlus size={15} /> Blank architecture
+        </button>
+      </header>
+
+      <section className="section">
+        <div className="section-h">
+          <h2>Architectures</h2>
+          {data && <span className="muted small">{data.length} {data.length === 1 ? "design" : "designs"}</span>}
+        </div>
+        <div className="grid3">
+          {data?.map((a) => (
+            <Link key={a.id} to={`/p/${pid}/studio/${a.id}`} className="card link project-card">
+              <div className="row between gap">
+                <h3 className="truncate">{a.name}</h3>
+                <span className="badge">v{a.active_version?.version_number}</span>
+              </div>
+              <div className="project-card-foot">
+                <span>{a.active_version?.components} components · {a.version_count} {a.version_count === 1 ? "version" : "versions"}</span>
+                <span className="accent-link">Open <IconArrowRight size={12} /></span>
+              </div>
+            </Link>
+          ))}
+          <button type="button" className="card link new tpl-card" onClick={() => create()}>
+            <div className="row between gap">
+              <h3>Blank architecture</h3>
+              <IconPlus size={15} className="muted" />
+            </div>
+            <p className="muted small">Start from an empty canvas and add components manually.</p>
           </button>
-        ))}
-      </div>
+        </div>
+      </section>
+
+      {!!tpls.length && (
+        <section className="section">
+          <div className="section-h">
+            <div>
+              <h2>Start from a template</h2>
+              <p className="muted small">Add a pre-built reference architecture to this project.</p>
+            </div>
+          </div>
+          <div className="grid3">
+            {tpls.map((t) => (
+              <button type="button" key={t.id} className="card link tpl-card" onClick={() => create(t.id)}>
+                <h3 className="truncate">{t.name}</h3>
+                <p className="muted small clamp2">{t.description}</p>
+                <div className="project-card-foot">
+                  <span>{t.components} components</span>
+                  <span className="accent-link">Create <IconArrowRight size={12} /></span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
 
-function Toolbar({ onSave, onValidate }: { onSave: (label?: string) => Promise<any>; onValidate: () => void }) {
+function Toolbar({
+  onSave, onValidate, showPalette, setShowPalette, showInspector, setShowInspector, showBottom, setShowBottom,
+}: {
+  onSave: (label?: string) => Promise<any>;
+  onValidate: () => void;
+  showPalette: boolean;
+  setShowPalette: (v: boolean) => void;
+  showInspector: boolean;
+  setShowInspector: (v: boolean) => void;
+  showBottom: boolean;
+  setShowBottom: (v: boolean) => void;
+}) {
   const s = useStudio();
   const { pid } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
   const [versions, setVersions] = useState<any[] | null>(null);
+  const versionRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!versions) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (!versionRef.current?.contains(e.target as HTMLElement)) setVersions(null);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [versions]);
+
   const importFile = async (f: File) => {
     try {
       const g = JSON.parse(await f.text()) as Graph;
@@ -168,33 +280,130 @@ function Toolbar({ onSave, onValidate }: { onSave: (label?: string) => Promise<a
       s.load(s.archId, { ...g, name: g.name ?? s.graphMeta.name ?? "Imported" }, s.versionNumber);
       useStudio.setState({ dirty: true });
       s.setIssues([...v.errors, ...v.warnings], v.review);
-      s.setToast({ kind: v.valid ? "success" : "error", text: v.valid ? "Imported. Save to create a new version." : `Imported with ${v.errors.length} error(s).` });
-    } catch (e: any) { s.setToast({ kind: "error", text: `Import failed: ${e.message}` }); }
+      s.setToast({
+        kind: v.valid ? "success" : "error",
+        text: v.valid ? "Imported. Save to create a new version." : `Imported with ${v.errors.length} error(s).`,
+      });
+    } catch (e: any) {
+      s.setToast({ kind: "error", text: `Import failed: ${e.message}` });
+    }
   };
+
   return (
     <div className="toolbar">
-      <Link to={`/p/${pid}/studio`} className="btn ghost" title="All architectures">←</Link>
-      <input className="arch-name" value={s.graphMeta.name ?? ""} onChange={(e) => useStudio.setState({ graphMeta: { ...s.graphMeta, name: e.target.value }, dirty: true })} />
-      <button className="btn ghost small" onClick={async () => setVersions(versions ? null : await api.versions(s.archId!))}>v{s.versionNumber ?? "?"}{s.dirty ? " • unsaved" : ""} ▾</button>
-      {versions && (
-        <div className="dropdown">
-          {versions.map((v) => (
-            <button key={v.id} onClick={async () => {
-              const a = await api.activateVersion(s.archId!, v.id);
-              s.load(a.id, a.active_version.graph, a.active_version.version_number); setVersions(null);
-            }}><b>v{v.version_number}</b> <span className="muted">{v.label} · {ago(v.created_at)}</span></button>
-          ))}
+      <div className="toolbar-left">
+        <Link to={`/p/${pid}/studio`} className="icon-btn" title="All architectures" aria-label="All architectures">
+          <IconArrowLeft size={15} />
+        </Link>
+
+        <input
+          className="arch-name"
+          value={s.graphMeta.name ?? ""}
+          aria-label="Architecture name"
+          onChange={(e) => useStudio.setState({ graphMeta: { ...s.graphMeta, name: e.target.value }, dirty: true })}
+        />
+
+        <div className="dropdown-anchor" ref={versionRef}>
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={async () => setVersions(versions ? null : await api.versions(s.archId!))}
+          >
+            <span>v{s.versionNumber ?? "?"}</span>
+            {s.dirty && <span className="unsaved-dot" title="Unsaved changes" />}
+            <IconChevronDown size={13} />
+          </button>
+          {versions && (
+            <div className="dropdown">
+              <div className="dropdown-h">Version history</div>
+              {versions.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={async () => {
+                    const a = await api.activateVersion(s.archId!, v.id);
+                    s.load(a.id, a.active_version.graph, a.active_version.version_number);
+                    setVersions(null);
+                  }}
+                >
+                  <span className="fw600">v{v.version_number}</span>
+                  <span className="muted small truncate">{v.label || "Saved version"}</span>
+                  <span className="muted small" style={{ marginLeft: "auto" }}>{ago(v.created_at)}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-      <div className="spacer" />
-      <button className="btn" onClick={onValidate}>Validate</button>
-      <button className="btn" onClick={() => fileRef.current?.click()}>Import</button>
-      <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
-      <button className="btn" onClick={() => download(`${(s.graphMeta.name ?? "architecture").replace(/\W+/g, "_")}.json`, JSON.stringify(s.graph(), null, 2))}>Export</button>
-      <button className="btn" onClick={async () => {
-        const a = await api.duplicate(s.archId!); qc.invalidateQueries({ queryKey: ["architectures", pid] }); nav(`/p/${pid}/studio/${a.id}`);
-      }}>Duplicate</button>
-      <button className="btn primary" disabled={!s.dirty} onClick={() => onSave()}>Save version</button>
+      </div>
+
+      <div className="toolbar-right">
+        <div className="panel-toggles" role="group" aria-label="Toggle studio panels">
+          <button
+            type="button"
+            className={`icon-btn ${showPalette ? "active" : ""}`}
+            onClick={() => setShowPalette(!showPalette)}
+            title="Toggle component library"
+          >
+            <IconSidebar size={15} />
+          </button>
+          <button
+            type="button"
+            className={`icon-btn ${showBottom ? "active" : ""}`}
+            onClick={() => setShowBottom(!showBottom)}
+            title="Toggle simulation console"
+          >
+            <IconPanelBottom size={15} />
+          </button>
+          <button
+            type="button"
+            className={`icon-btn ${showInspector ? "active" : ""}`}
+            onClick={() => setShowInspector(!showInspector)}
+            title="Toggle inspector"
+          >
+            <IconPanelRight size={15} />
+          </button>
+        </div>
+
+        <span className="toolbar-sep" />
+
+        <button type="button" className="btn small" onClick={onValidate} title="Validate architecture">
+          <IconShieldCheck size={14} /> Validate
+        </button>
+        <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} title="Import JSON">
+          <IconUpload size={15} />
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json"
+          hidden
+          onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])}
+        />
+        <button
+          type="button"
+          className="icon-btn"
+          title="Export JSON"
+          onClick={() => download(`${(s.graphMeta.name ?? "architecture").replace(/\W+/g, "_")}.json`, JSON.stringify(s.graph(), null, 2))}
+        >
+          <IconDownload size={15} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          title="Duplicate architecture"
+          onClick={async () => {
+            const a = await api.duplicate(s.archId!);
+            qc.invalidateQueries({ queryKey: ["architectures", pid] });
+            nav(`/p/${pid}/studio/${a.id}`);
+          }}
+        >
+          <IconCopy size={15} />
+        </button>
+
+        <button type="button" className="btn primary small" disabled={!s.dirty} onClick={() => onSave()}>
+          Save version
+        </button>
+      </div>
     </div>
   );
 }
@@ -207,9 +416,18 @@ export default function Studio() {
   const qc = useQueryClient();
   const [params] = useSearchParams();
   const [loading, setLoading] = useState(true);
+  const [showPalette, setShowPalette] = useState(() => window.innerWidth >= 1120);
+  const [showInspector, setShowInspector] = useState(() => window.innerWidth >= 1320);
+  const [showBottom, setShowBottom] = useState(true);
   const wsRef = useRef<WebSocket | null>(null);
 
-  useEffect(() => { if (Object.keys(types).length) s.setTypes(types); }, [Object.keys(types).length]);
+  useEffect(() => {
+    if (s.selectedNode || s.selectedEdge) setShowInspector(true);
+  }, [s.selectedNode, s.selectedEdge]);
+
+  useEffect(() => {
+    if (Object.keys(types).length) s.setTypes(types);
+  }, [Object.keys(types).length]);
 
   useEffect(() => {
     if (!aid || !Object.keys(types).length) return;
@@ -223,7 +441,9 @@ export default function Studio() {
     if (run) {
       api.results(run).then((r) => {
         const comps: Record<string, any> = {};
-        for (const [cid, c] of Object.entries(r.components)) comps[cid] = { util: c.utilisation_avg, queue: c.queue_peak, rps: c.throughput_rps, err_rps: c.errors / r.run.duration_s };
+        for (const [cid, c] of Object.entries(r.components)) {
+          comps[cid] = { util: c.utilisation_avg, queue: c.queue_peak, rps: c.throughput_rps, err_rps: c.errors / r.run.duration_s };
+        }
         useSim.setState({ components: comps, runId: run, status: "completed" });
       }).catch(() => {});
     } else if (useSim.getState().runId && !["running", "queued", "paused"].includes(useSim.getState().status)) {
@@ -249,7 +469,12 @@ export default function Studio() {
   const validate = async () => {
     const v = await api.validateGraph(s.graph());
     s.setIssues([...v.errors, ...v.warnings], v.review);
-    s.setToast({ kind: v.valid ? "success" : "error", text: v.valid ? `Valid. ${v.warnings.length} warning(s), ${v.review.length} review finding(s).` : `${v.errors.length} error(s) found.` });
+    s.setToast({
+      kind: v.valid ? "success" : "error",
+      text: v.valid
+        ? `Architecture valid · ${v.warnings.length} warning(s), ${v.review.length} review note(s).`
+        : `${v.errors.length} validation error(s) found.`,
+    });
     return v;
   };
 
@@ -259,8 +484,14 @@ export default function Studio() {
       if (!v.valid) return;
       if (s.dirty) await save("Saved before run");
       const cfg = useStudio.getState().graphMeta.metadata?.simulation ?? {};
-      const run = await api.startSimulation({ architecture_id: s.archId, config: cfg, name: `${s.graphMeta.name} v${useStudio.getState().versionNumber}`, ...opts });
+      const run = await api.startSimulation({
+        architecture_id: s.archId,
+        config: cfg,
+        name: `${s.graphMeta.name} v${useStudio.getState().versionNumber}`,
+        ...opts,
+      });
       sim.start(run.id);
+      setShowBottom(true);
       wsRef.current?.close();
       wsRef.current = simSocket(run.id, (m) => {
         useSim.getState().onMessage(m);
@@ -268,7 +499,9 @@ export default function Studio() {
           qc.invalidateQueries({ queryKey: ["simulations", pid] });
           api.results(run.id).then((r) => {
             const comps: Record<string, any> = {};
-            for (const [cid, c] of Object.entries(r.components)) comps[cid] = { util: c.utilisation_avg, queue: c.queue_peak, rps: c.throughput_rps, err_rps: c.errors / r.run.duration_s };
+            for (const [cid, c] of Object.entries(r.components)) {
+              comps[cid] = { util: c.utilisation_avg, queue: c.queue_peak, rps: c.throughput_rps, err_rps: c.errors / r.run.duration_s };
+            }
             useSim.setState({ components: comps });
           });
         }
@@ -281,13 +514,34 @@ export default function Studio() {
   if (!aid) return <ArchitecturePicker pid={pid!} />;
   return (
     <div className="studio">
-      <Toolbar onSave={save} onValidate={validate} />
+      <Toolbar
+        onSave={save}
+        onValidate={validate}
+        showPalette={showPalette}
+        setShowPalette={setShowPalette}
+        showInspector={showInspector}
+        setShowInspector={setShowInspector}
+        showBottom={showBottom}
+        setShowBottom={setShowBottom}
+      />
       <div className="studio-body">
-        <Palette onAdd={(t) => s.addNode(t, { x: 200 + Math.random() * 200, y: 120 + Math.random() * 200 })} />
-        {loading ? <Empty><Spinner /></Empty> : <ReactFlowProvider><Canvas onStart={start} /></ReactFlowProvider>}
-        <Inspector />
+        {showPalette && (
+          <Palette onAdd={(t) => s.addNode(t, { x: 200 + Math.random() * 200, y: 120 + Math.random() * 200 })} />
+        )}
+        {loading ? (
+          <div className="studio-main"><Empty><Spinner /></Empty></div>
+        ) : (
+          <ReactFlowProvider>
+            <Canvas onStart={start} showBottom={showBottom} setShowBottom={setShowBottom} />
+          </ReactFlowProvider>
+        )}
+        {showInspector && <Inspector />}
       </div>
-      {s.toast && <div className={`toast ${s.toast.kind}`} onClick={() => s.setToast(null)}>{s.toast.text}</div>}
+      {s.toast && (
+        <div className={`toast ${s.toast.kind}`} onClick={() => s.setToast(null)}>
+          {s.toast.text}
+        </div>
+      )}
     </div>
   );
 }
