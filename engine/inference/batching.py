@@ -36,6 +36,7 @@ class Sequence:
     generated: int = 0
     admitted_at: float | None = None
     first_token_at: float | None = None
+    cached_tokens: int = 0  # prompt tokens served from the prefix cache (no prefill compute)
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -45,8 +46,10 @@ class Sequence:
 
 class ReplicaScheduler:
     def __init__(self, env: simpy.Environment, profile: ServingProfile, max_num_seqs: int, name: str,
-                 policy: str = "continuous_batching", ready_at: float = 0.0, owner: str = ""):
+                 policy: str = "continuous_batching", ready_at: float = 0.0, owner: str = "",
+                 decode_speedup: float = 1.0):
         self.env = env
+        self.decode_speedup = decode_speedup
         self.p = profile
         self.max_num_seqs = max_num_seqs
         self.name = name
@@ -147,7 +150,7 @@ class ReplicaScheduler:
                 yield self.wake
                 continue
             ctx = sum(s.in_tokens + s.generated for s in self.active) + sum(s.in_tokens for s in new)
-            prefill_tokens = sum(s.in_tokens for s in new)
+            prefill_tokens = sum(s.in_tokens - s.cached_tokens for s in new)
             can_admit_more = bool(self.waiting) and len(batch) < self.max_num_seqs and \
                 self.kv_used + self.waiting[0].reserve <= self.p.kv_capacity_tokens
             if new or can_admit_more:
@@ -160,6 +163,9 @@ class ReplicaScheduler:
                 step_t = self.p.mixed_step_s(len(batch), ctx + len(batch) * (k - 1) / 2, 0)
                 # cap jumps at ~0.5 s of virtual time so metrics stay smooth
                 k = max(1, min(k, int(0.5 / max(step_t, 1e-6))))
+            if prefill_tokens == 0 and self.decode_speedup != 1.0:
+                # speculative decoding: each verify step yields `decode_speedup` tokens on average
+                step_t /= self.decode_speedup
             occ = max(len(batch) / self.max_num_seqs,
                       self.kv_used / self.p.kv_capacity_tokens if self.p.kv_capacity_tokens else 1.0)
             self.wake = env.event()

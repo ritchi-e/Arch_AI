@@ -248,7 +248,8 @@ class Simulation:
         self._attrib_requests = 0
         for wl in self.workloads:
             entries = [wl.entry_node] if wl.entry_node else [n.id for n in self.arch.nodes if n.type == "client"]
-            WorkloadGenerator(self, wl, entries).start()
+            if entries:  # architectures driven only by scheduled jobs have no client entry points
+                WorkloadGenerator(self, wl, entries).start()
         self.injector.start()
         self.env.process(self._sampler())
         self.env.run(until=self.config.duration_s)

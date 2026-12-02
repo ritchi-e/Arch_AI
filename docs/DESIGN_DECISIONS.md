@@ -29,6 +29,10 @@ For the resulting system structure, see [ARCHITECTURE.md](ARCHITECTURE.md).
 | [ADR-018](#adr-018-react-flow-with-schema-driven-forms-and-split-state) | React Flow with schema-driven forms and split state | Accepted |
 | [ADR-019](#adr-019-standard-library-authentication) | Standard-library authentication | Accepted |
 | [ADR-020](#adr-020-reservoir-sampling-for-latency-percentiles) | Reservoir sampling for latency percentiles | Accepted |
+| [ADR-021](#adr-021-catalogue-breadth-through-variants-with-a-base-type) | Catalogue breadth through variants with a base type | Accepted |
+| [ADR-022](#adr-022-traffic-sources-are-plugins-too) | Traffic sources are plugins too | Accepted |
+| [ADR-023](#adr-023-export-simulated-traces-as-opentelemetry) | Export simulated traces as OpenTelemetry | Accepted |
+| [ADR-024](#adr-024-attribute-errors-to-the-component-that-raised-them) | Attribute errors to the component that raised them | Accepted |
 
 ---
 
@@ -487,3 +491,93 @@ tail at fixed memory but add a dependency and approximate even small runs.
 - (+) Small runs are exact, large runs use bounded memory, and the code has no dependencies.
 - (−) p99.9 and higher percentiles on very long runs carry sampling error. Replications with
   confidence intervals (ADR-005) are the recommended way to report them.
+
+---
+
+## ADR-021: Catalogue breadth through variants with a base type
+
+**Context.** The goal is a catalogue covering every common building block, from MongoDB and Pulsar to
+TPU slices, GB200 racks and renewable PPAs: 136 types and growing. Writing a behaviour model for
+each would multiply code and tests. Meanwhile, analysis code (economics, the advisor, the validator, the
+canvas) needs to know that a TPU slice *is* a GPU server and that MongoDB *is* a database.
+
+**Decision.** Most types are **variants**: `variant(base, type, …)` registers a subclass of a core
+behaviour model with product-specific defaults, a palette group and optional default failure
+behaviour (for example spot-instance preemption). Each variant records its `base_type`. All analysis
+code dispatches on `registry.kind_of(type)` rather than type names. New behaviour models are written
+only for mechanics nothing else covers (rate limiting, semantic caching, third-party APIs, scheduled
+jobs, human review, payload-scaled inference).
+
+**Alternatives considered.**
+- *One class per product.* Maximum fidelity, but mostly duplicated code that drifts apart.
+- *A generic node with a `flavour` field.* Little code, but no typed schemas or discoverable defaults.
+
+**Consequences.**
+- (+) Adding a product is a few lines. It immediately has a typed form, validation, economics,
+  advisor rules, a palette entry and generated documentation ([COMPONENT_CATALOG.md](COMPONENT_CATALOG.md)).
+- (+) A test simulates and prices every registered type, so a new variant cannot silently break.
+- (−) Variant defaults are planning reference points, not benchmarks. The catalogue says so, and the
+  real-execution adapters exist to replace them with measurements.
+
+---
+
+## ADR-022: Traffic sources are plugins too
+
+**Context.** Not all load comes from users. ETL jobs, RAG ingestion, nightly batch inference and
+backfills hit the same databases and GPUs on a schedule, and their contention with online traffic is
+often the real production problem.
+
+**Decision.** A plugin can declare `is_source = True` and generate its own work: `ScheduledJobModel`
+runs batches of items every interval with bounded parallelism, through its outgoing edges. The
+validator treats sources like clients for reachability, so an architecture made only of jobs is valid.
+Job items are tracked as component work, not user requests, so they never distort user-facing
+latency percentiles. Runs that outlast their interval are reported as overruns.
+
+**Consequences.**
+- (+) "Batch inference slows down online chat" and "the nightly ETL overloads the warehouse" are
+  first-class, testable scenarios.
+- (−) Job items do not appear in the global request series. They are visible per component.
+
+---
+
+## ADR-023: Export simulated traces as OpenTelemetry
+
+**Context.** Engineers already read traces in Jaeger, Tempo or Honeycomb. A simulator with its own
+trace viewer alone asks them to learn another tool, and keeps simulated and real traces apart.
+
+**Decision.** Sampled request traces are converted to OTLP/JSON (`engine/metrics/otlp.py`):
+- each component becomes a `service.name`, so backends draw the architecture as a service graph;
+- span parents are reconstructed from time containment;
+- deterministic trace ids are derived from the run and the correlation id;
+- every span carries `archsim.provenance = simulated`.
+
+The API serves the document and can push it to an operator-configured collector, never a URL from the
+request. The HTTP adapter sends W3C `traceparent` headers, so a real service's own spans share ArchSim's
+trace ids. The platform also exposes Prometheus metrics, and an optional Compose profile provisions
+Prometheus, Grafana and Jaeger.
+
+**Alternatives considered.** Instrumenting the engine with the OpenTelemetry SDK. That would trace the
+*simulator's* execution in wall-clock time, not the simulated system in virtual time.
+
+**Consequences.**
+- (+) Simulated and real traces can be compared in the same tool.
+- (−) Spans are sampled (`trace_sample_rate`) to bound memory. Rare paths may need a higher rate.
+
+---
+
+## ADR-024: Attribute errors to the component that raised them
+
+**Context.** When a rate limiter rejects a request, the error propagates through every caller: the
+gateway, the WAF and the client all record a failed call. Flagging all of them as error sources hides
+the one that matters.
+
+**Decision.** `ComponentModel.invoke` counts `errors_originated` only when the `SimError` was raised by
+the component itself. Bottleneck analysis flags `error_source` from that count, while the total error
+rate is still reported as evidence.
+
+**Consequences.**
+- (+) The analysis names the rate limiter or the throttling payment provider, not everything upstream
+  of it.
+- (−) A component that fails *because* a dependency is slow, through its own timeout, is still the
+  originator. That is intended: its timeout setting is part of the problem.
+

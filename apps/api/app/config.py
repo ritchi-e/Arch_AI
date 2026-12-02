@@ -18,6 +18,7 @@ class Settings:
     cors_origins: list[str] = os.environ.get("ARCHSIM_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
     assistant_model: str = os.environ.get("ARCHSIM_ASSISTANT_MODEL", "claude-opus-5-5")
     allow_real_execution: bool = os.environ.get("ARCHSIM_ALLOW_REAL_EXECUTION", "1") == "1"
+    otlp_endpoint: str | None = os.environ.get("ARCHSIM_OTLP_ENDPOINT") or None  # e.g. http://jaeger:4318
     challenges_dir: Path = ROOT / "challenges"
     web_dist: Path = ROOT / "apps" / "web" / "dist"
 

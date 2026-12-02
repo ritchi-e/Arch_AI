@@ -15,6 +15,7 @@ from engine.graph.models import Architecture, EdgeType
 
 ASYNC_EDGES = {EdgeType.message_publish, EdgeType.message_consume, EdgeType.contains}
 GPU_TYPES = {"gpu_server", "inference_server", "gpu_instance"}
+K = registry.kind_of
 INFERENCE_TARGETS = {"llm", "multimodal_llm", "model_router", "inference_gateway", "embedding_model", "reranker",
                      "rag_pipeline"} | GPU_TYPES
 
@@ -122,15 +123,16 @@ def validate_architecture(arch: Architecture, catalog: Catalog | None = None,
         pass
 
     clients = [n.id for n in arch.nodes if n.type == "client"]
-    if for_simulation and not clients:
-        rep.err("no_client", "Add a Client component: workloads enter the architecture through clients")
+    sources = clients + [n.id for n in arch.nodes if registry.has(n.type) and registry.get(n.type).is_source]
+    if for_simulation and not sources:
+        rep.err("no_client", "Add a Client (or a scheduled job): traffic enters the architecture through them")
     full = nx.DiGraph()
     full.add_nodes_from(g.nodes)
     for e in arch.edges:
         if e.type != EdgeType.contains:
             full.add_edge(e.source, e.target)
     reachable: set[str] = set()
-    for c in clients:
+    for c in sources:
         reachable |= {c} | nx.descendants(full, c)
 
     by_id = arch.node_map()
@@ -138,11 +140,11 @@ def validate_architecture(arch: Architecture, catalog: Catalog | None = None,
         cls = registry.get(n.type)
         outs = [e for e in arch.out_edges(n.id) if e.type != EdgeType.contains]
         cfg = cls.parse_config(n.config)
-        if cls.request_path and clients and n.id not in reachable and n.type != "client":
-            rep.warn("unreachable", f"{n.name or n.id} is not reachable from any client", node_id=n.id)
+        if cls.request_path and sources and n.id not in reachable and n.id not in sources:
+            rep.warn("unreachable", f"{n.name or n.id} is not reachable from any client or job", node_id=n.id)
         if n.type == "client" and not outs:
             rep.err("client_unconnected", f"Client '{n.id}' has no outgoing connection", node_id=n.id)
-        if n.type in ("load_balancer", "load_balancing_network"):
+        if K(n.type) == "load_balancer":
             if not outs:
                 rep.err("lb_no_backends", f"Load balancer '{n.id}' has no backends", node_id=n.id)
             elif len(outs) == 1:
@@ -151,18 +153,18 @@ def validate_architecture(arch: Architecture, catalog: Catalog | None = None,
         if n.type == "ai_agent" and not any(e.type == EdgeType.inference for e in outs):
             rep.err("agent_no_model", f"Agent '{n.id}' needs an inference edge to an LLM or model server",
                     node_id=n.id)
-        if n.type in ("kafka", "rabbitmq") and not outs:
+        if K(n.type) in ("kafka", "rabbitmq") and not outs:
             rep.warn("queue_no_consumers", f"{cls.label} '{n.id}' has no consumers; messages will accumulate",
                      node_id=n.id)
-        if n.type == "kafka" and getattr(cfg, "consumers", 0) > getattr(cfg, "partitions", 0):
+        if K(n.type) == "kafka" and getattr(cfg, "consumers", 0) > getattr(cfg, "partitions", 0):
             rep.warn("idle_consumers", f"Kafka '{n.id}': {cfg.consumers} consumers but only {cfg.partitions} "
                      f"partitions; extra consumers sit idle", node_id=n.id)
-        if n.type in ("llm", "multimodal_llm"):
-            backends = [e for e in outs if types.get(e.target) in GPU_TYPES | {"inference_gateway", "llm"}]
+        if K(n.type) in ("llm", "multimodal_llm"):
+            backends = [e for e in outs if K(types.get(e.target, "")) in GPU_TYPES | {"inference_gateway", "llm"}]
             if not backends and cfg.model not in cat.hosted_models:
                 rep.err("llm_unknown_model", f"LLM '{n.id}': '{cfg.model}' is not a hosted model; connect a GPU "
                         f"inference server or pick one of {', '.join(cat.hosted_models)}", node_id=n.id)
-        if n.type in GPU_TYPES:
+        if K(n.type) in GPU_TYPES:
             from engine.inference.model_profiles import build_profile
             try:
                 prof = build_profile(cat, cfg.model, cfg.gpu_model, cfg.gpu_count, cfg.tensor_parallel,

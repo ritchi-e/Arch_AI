@@ -244,3 +244,6 @@ pre.err { background: var(--panel-2); padding: 12px; border-radius: 7px; white-s
   .span2 { grid-column: auto; }
   .inspector { width: 280px; } .palette { width: 190px; }
 }
+
+.pal-sub { margin: 2px 0 6px; }
+.pal-sub-h { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 2px 22px; }

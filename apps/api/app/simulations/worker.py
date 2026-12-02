@@ -34,7 +34,7 @@ def worker_main(run_id: str, arch_json: dict, cfg_json: dict, opts: dict, q: Any
                                              on_progress=lambda m: q.put(("status", m))))
                 measurements = out["measurements"]
                 arch = out["derived_architecture"]
-        state = {"last": 0.0, "events": []}
+        state = {"last": 0.0, "events": [], "ok": 0.0, "err": 0.0}
 
         def progress(p: dict) -> None:
             if cancel.is_set():
@@ -44,10 +44,16 @@ def worker_main(run_id: str, arch_json: dict, cfg_json: dict, opts: dict, q: Any
                 if cancel.is_set():
                     raise SimulationCancelled()
             state["events"] += p.pop("events", [])
+            g = p.get("global", {})
+            state["ok"] += g.get("throughput_rps", 0.0) * cfg.metrics_window_s
+            state["err"] += g.get("error_rps", 0.0) * cfg.metrics_window_s
             now = time.time()
             if now - state["last"] >= 0.25 or p["progress"] >= 1.0:
                 p["events"] = state["events"]
+                # requests finished since the previous message (batched across throttled windows)
+                p["requests"] = {"completed": round(state["ok"]), "failed": round(state["err"])}
                 state["events"] = []
+                state["ok"] = state["err"] = 0.0
                 state["last"] = now
                 q.put(("progress", p))
 

@@ -17,6 +17,7 @@ test:             ## run every test suite + typecheck
 
 examples:         ## export templates to examples/ and JSON Schemas to schemas/
 	$(PY) scripts/export_examples.py
+	$(PY) scripts/generate_catalog_doc.py
 
 demo:             ## CLI: run the first experiment without API or UI
 	$(PY) -m engine.cli run examples/first_experiment.json --duration 60

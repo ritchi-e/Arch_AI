@@ -24,6 +24,7 @@ from typing import Any, Callable
 
 import adapters.docker  # noqa: F401  (register adapters)
 import adapters.http  # noqa: F401
+import adapters.kafka  # noqa: F401
 import adapters.kubernetes  # noqa: F401
 import adapters.langgraph  # noqa: F401
 import adapters.postgres  # noqa: F401

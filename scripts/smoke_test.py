@@ -64,7 +64,7 @@ def main() -> int:
     step("account registered")
 
     cat = c.get(f"{API}/components/catalog").json()["components"]
-    check(len(cat) >= 50, f"catalogue has {len(cat)} types")
+    check(len(cat) >= 130, f"catalogue has {len(cat)} types")
     gpus = c.get(f"{API}/economics/hardware").json()
     check(len(gpus) > 0, "hardware catalogue empty")
     step(f"catalogue: {len(cat)} component types, {len(gpus)} hardware entries")
@@ -85,7 +85,11 @@ def main() -> int:
     progress = [m for m in msgs if m.get("type") == "simulation.progress"]
     check(msgs[-1]["type"] == "simulation.completed", f"run ended with {msgs[-1]}")
     check(len(progress) > 5, f"only {len(progress)} progress messages")
-    step(f"simulation completed in a worker; {len(progress)} live progress messages over WebSocket")
+    kinds = {m.get("type") for m in msgs}
+    check({"simulation.started", "component.metrics", "request.completed"} <= kinds, f"event types: {sorted(kinds)}")
+    done = sum(m.get("completed", 0) for m in msgs if m.get("type") == "request.completed")
+    step(f"simulation ran in a worker; {len(progress)} progress messages, {done:,} completions streamed "
+         f"as request.completed")
 
     res = c.get(f"{API}/simulations/{sid}/results").json()
     s = res["summary"]

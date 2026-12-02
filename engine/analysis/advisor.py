@@ -27,6 +27,7 @@ SERVICE_LIKE = {"app_server", "microservice", "api_gateway", "reverse_proxy", "c
                 "evaluation_service", "reranker", "dns"}
 DB_TYPES = {"postgres", "sql_database", "nosql_database"}
 GPU_TYPES = {"gpu_server", "inference_server", "gpu_instance"}
+K = registry.kind_of
 
 
 def _cfg(arch: Architecture, nid: str):
@@ -70,13 +71,13 @@ def review_architecture(arch: Architecture, catalog: Catalog | None = None) -> l
             continue
         label = f"{cls.label} '{n.name or n.id}'"
         single = None
-        if n.type in SERVICE_LIKE | {"load_balancer", "redis", "vector_db"} and getattr(cfg, "replicas", 2) == 1:
+        if K(n.type) in SERVICE_LIKE | {"load_balancer", "redis", "vector_db"} and getattr(cfg, "replicas", 2) == 1:
             single = f"{label} runs a single replica"
-        elif n.type in DB_TYPES and cfg.read_replicas == 0:
+        elif K(n.type) in DB_TYPES and cfg.read_replicas == 0:
             single = f"{label} has no replica / standby"
-        elif n.type in ("kafka", "rabbitmq") and cfg.brokers < 3:
+        elif K(n.type) in ("kafka", "rabbitmq") and cfg.brokers < 3:
             single = f"{label} has {cfg.brokers} broker(s); fewer than 3 cannot tolerate a broker loss with RF=3"
-        elif n.type in GPU_TYPES:
+        elif K(n.type) in GPU_TYPES:
             from engine.inference.model_profiles import build_profile
             p = build_profile(cat, cfg.model, cfg.gpu_model, cfg.gpu_count, cfg.tensor_parallel,
                               cfg.pipeline_parallel, cfg.precision)
@@ -87,17 +88,17 @@ def review_architecture(arch: Architecture, catalog: Catalog | None = None) -> l
             parents = [e.source for e in arch.in_edges(n.id)]
             siblings = {e.target for p in parents for e in arch.out_edges(p)
                         if arch.node(e.target).type == n.type and e.target != n.id}
-            if siblings and all(arch.node(p).type in ("load_balancer", "load_balancing_network", "inference_gateway",
+            if siblings and all(K(arch.node(p).type) in ("load_balancer", "load_balancing_network", "inference_gateway",
                                                        "model_router") for p in parents):
                 continue
-            sev = "low" if n.type == "redis" else "high"
+            sev = "low" if K(n.type) == "redis" else "high"
             out.append({"kind": "single_point_of_failure", "code": "spof", "severity": sev, "node_id": n.id,
                         "observed": f"{single}; {len(deps)} upstream component(s) depend on it.",
                         "hypothesis": "A crash of this component interrupts every request path through it.",
                         "suggested_change": "Add redundancy and validate with a failure-injection experiment."})
     # read-heavy without cache
     for n in arch.nodes:
-        if n.type in DB_TYPES:
+        if K(n.type) in DB_TYPES:
             callers = [e.source for e in arch.in_edges(n.id)]
             has_cache = any(any(e.type == EdgeType.cache_access for e in arch.out_edges(c)) for c in callers)
             if callers and not has_cache:
@@ -109,7 +110,7 @@ def review_architecture(arch: Architecture, catalog: Catalog | None = None) -> l
     for e in arch.edges:
         if e.type in (EdgeType.database_query, EdgeType.inference, EdgeType.http, EdgeType.rpc) and not e.config.timeout_ms:
             src = arch.node(e.source)
-            if src.type in SERVICE_LIKE and _cfg(arch, src.id).blocking_io:
+            if K(src.type) in SERVICE_LIKE and _cfg(arch, src.id).blocking_io:
                 out.append({"kind": "resilience", "code": "no_timeout", "severity": "low", "edge_id": e.id,
                             "node_id": e.source,
                             "observed": f"Blocking call {e.source} -> {e.target} has no timeout.",
@@ -119,7 +120,7 @@ def review_architecture(arch: Architecture, catalog: Catalog | None = None) -> l
     # synchronous services calling LLMs
     for e in arch.edges:
         src, tgt = arch.node(e.source), arch.node(e.target)
-        if src.type in SERVICE_LIKE and tgt.type in ("llm", "multimodal_llm", "agent_orchestrator", "ai_agent") \
+        if K(src.type) in SERVICE_LIKE and K(tgt.type) in ("llm", "multimodal_llm", "agent_orchestrator", "ai_agent") \
                 and _cfg(arch, src.id).blocking_io:
             out.append({"kind": "anti_pattern", "code": "blocking_llm_call", "severity": "medium", "node_id": src.id,
                         "observed": f"'{src.name or src.id}' holds a worker thread while waiting on "
@@ -166,7 +167,7 @@ def recommend(arch: Architecture, result: dict[str, Any], catalog: Catalog | Non
         ev = dict(b["evidence"], arrivals_rps=round(c["arrivals"] / dur, 2),
                   throughput_rps=round(c["throughput_rps"], 2))
         name = n.name or cid
-        if n.type in SERVICE_LIKE and ({"saturated", "queue_growing", "queueing_dominates_latency"} & set(b["reasons"])):
+        if K(n.type) in SERVICE_LIKE and ({"saturated", "queue_growing", "queueing_dominates_latency"} & set(b["reasons"])):
             seen.add(cid)
             workers = cfg.replicas * cfg.workers_per_replica
             # offered load in busy-workers: arrival rate x time a worker is held
@@ -195,7 +196,7 @@ def recommend(arch: Architecture, result: dict[str, Any], catalog: Catalog | Non
                 "high" if "saturated" in b["reasons"] else "medium",
                 ["Service time per request stays constant as replicas are added",
                  "Downstream dependencies have headroom (check the new run)"], cid, "scale_out"))
-        elif n.type in DB_TYPES and ({"saturated", "queue_growing", "queueing_dominates_latency", "high_utilisation"}
+        elif K(n.type) in DB_TYPES and ({"saturated", "queue_growing", "queueing_dominates_latency", "high_utilisation"}
                                     & set(b["reasons"])):
             seen.add(cid)
             reads, writes = c["counters"].get("reads", 0), c["counters"].get("writes", 0)
@@ -238,7 +239,7 @@ def recommend(arch: Architecture, result: dict[str, Any], catalog: Catalog | Non
                     "Doubling concurrent query capacity roughly halves utilisation if CPU/IO scale with it.",
                     "Larger instance class (about 2x price).", "low",
                     ["The instance can sustain 2x concurrent queries (more CPU/IOPS)"], cid, "db_scale_up"))
-        elif n.type in GPU_TYPES and ({"saturated", "queue_growing", "kv_cache_bound", "queueing_dominates_latency"}
+        elif K(n.type) in GPU_TYPES and ({"saturated", "queue_growing", "kv_cache_bound", "queueing_dominates_latency"}
                                       & set(b["reasons"])):
             seen.add(cid)
             g = cat.gpus.get(cfg.gpu_model, {})
@@ -259,11 +260,11 @@ def recommend(arch: Architecture, result: dict[str, Any], catalog: Catalog | Non
                 "Twice the model replicas halves per-replica load; queueing should collapse if load < capacity.",
                 f"+${cfg.gpu_count * g.get('rental_per_hour', 0):.2f}/h at rental prices.", "medium",
                 ["Analytical GPU model (uncalibrated)", "Request mix unchanged"], cid, "add_gpus"))
-        elif n.type in ("kafka", "rabbitmq") and "consumer_lag_growing" in b["reasons"]:
+        elif K(n.type) in ("kafka", "rabbitmq") and "consumer_lag_growing" in b["reasons"]:
             seen.add(cid)
             new_c = cfg.consumers * 2
             patch = [{"op": "set_config", "node_id": cid, "path": "consumers", "value": new_c}]
-            if n.type == "kafka" and new_c > cfg.partitions:
+            if K(n.type) == "kafka" and new_c > cfg.partitions:
                 patch.append({"op": "set_config", "node_id": cid, "path": "partitions", "value": new_c})
             recs.append(_rec(
                 f"consumers-{cid}", f"Consumer lag on {name} grows continuously "
@@ -273,7 +274,7 @@ def recommend(arch: Architecture, result: dict[str, Any], catalog: Catalog | Non
                 "Consumption rate scales with consumers until the consumer service saturates.",
                 "Consumer compute cost scales accordingly.", "medium",
                 ["Consumers are the limiting factor, not the downstream service"], cid, "consumers"))
-        elif n.type in ("ai_agent", "agent_orchestrator") and "error_source" in b["reasons"] and \
+        elif K(n.type) in ("ai_agent", "agent_orchestrator") and "error_source" in b["reasons"] and \
                 c["error_kinds"].get("timeout", 0):
             seen.add(cid)
             recs.append(_rec(
@@ -312,7 +313,7 @@ def recommend(arch: Architecture, result: dict[str, Any], catalog: Catalog | Non
     if hosted_spend:
         top, spend = max(hosted_spend.items(), key=lambda x: x[1])
         if top == "hosted-frontier" and spend > 0:
-            llms = [n for n in arch.nodes if n.type == "llm" and n.config.get("model", "hosted-balanced") == top]
+            llms = [n for n in arch.nodes if K(n.type) == "llm" and n.config.get("model", "hosted-balanced") == top]
             if llms:
                 n = llms[0]
                 recs.append(_rec(
@@ -378,12 +379,12 @@ def generate_experiments(arch: Architecture, base_config: dict[str, Any] | None 
                          "config": {**base, "duration_s": dur, "failures": [
                              {"kind": "crash", "target": f["node_id"], "at_s": dur / 3, "duration_s": dur / 3}]}})
     for n in arch.nodes:
-        if n.type in ("redis",):
+        if K(n.type) in ("redis",):
             exps.append({"name": f"Cache outage ({n.id})", "kind": "failure",
                          "description": "Cache down: all reads fall through to the database.",
                          "config": {**base, "duration_s": dur, "failures": [
                              {"kind": "crash", "target": n.id, "at_s": dur / 3, "duration_s": dur / 3}]}})
-        if n.type in GPU_TYPES:
+        if K(n.type) in GPU_TYPES:
             exps.append({"name": f"Lose half of {n.id}", "kind": "failure",
                          "description": "Half the model replicas fail (GPU node loss) and reload after recovery.",
                          "config": {**base, "duration_s": dur, "failures": [

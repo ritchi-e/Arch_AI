@@ -43,5 +43,36 @@ The plugin automatically gets:
 - validation of incoming edge types;
 - metrics, failure hooks, economics (when it has `instance_type`/`replicas`) and bottleneck detection.
 
-For variants of an existing model, register them with `registry.variant(Base, "type", "Label", "description", defaults={...})`.
-Add a test in `engine/tests`.
+## Variants
+
+Most catalogue entries are variants of an existing behaviour model (see ADR-021):
+
+```python
+variant(trad.DatabaseModel, "cassandra", "Cassandra / ScyllaDB",
+        "Wide-column store optimised for high write throughput.",
+        group="Databases",                      # palette sub-group
+        defaults={"max_connections": 2000, "write_query_ms": {"type": "lognormal", "mean": 1.2, "cv": 0.5}},
+        behaviour=None)                         # optional failure defaults, e.g. spot preemption
+```
+
+A variant records its `base_type` (`registry.kind_of("cassandra") == "postgres"`), so economics, the
+advisor, the validator and the canvas treat it like its base model without any extra code. When
+writing analysis code, always compare `registry.kind_of(node.type)`, never the raw type name.
+
+## Plugin flags
+
+| Class attribute | Meaning |
+|---|---|
+| `category`, `group`, `icon` | Where the component appears in the palette (icons come from `apps/web/src/architecture/glyphs.tsx`) |
+| `incoming` | Allowed incoming edge types. An empty set makes the component an entry point with no input handle |
+| `is_source` | The component generates its own traffic (like `ScheduledJobModel`), so the validator treats it as an entry point |
+| `request_path = False` | Structural or economic only (racks, power, cooling) |
+| `default_behaviour` | Default failure behaviour (`failure_rate_per_hour`, `mttr_s`, `error_rate`) |
+
+Errors your plugin raises with `SimError(kind, self.id, …)` are counted as *originated* by it
+(ADR-024). Errors from dependencies just pass through.
+
+After adding a type, run `make examples` to regenerate `schemas/` and
+[COMPONENT_CATALOG.md](COMPONENT_CATALOG.md). The catalogue test simulates and prices every
+registered type, so new plugins are covered automatically. Add a behavioural test in `engine/tests` for
+anything new the plugin models.

@@ -1,0 +1,259 @@
+{
+  "name": "Voice AI agent",
+  "description": "Realtime speech pipeline: ASR, a tool-using agent on self-hosted Llama 3.3 with speculative decoding, MCP tools, TTS and a human escalation desk.",
+  "nodes": [
+    {
+      "id": "callers",
+      "type": "client",
+      "name": "Callers",
+      "config": {
+        "rps": 5,
+        "ai_requests": true
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "rt",
+      "type": "websocket_gateway",
+      "name": "Realtime gateway",
+      "config": {},
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "session",
+      "type": "app_server",
+      "name": "Voice session service",
+      "config": {
+        "replicas": 2,
+        "blocking_io": false,
+        "workers_per_replica": 500,
+        "routing": "sequential"
+      },
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "asr",
+      "type": "speech_to_text",
+      "name": "Speech-to-text",
+      "config": {
+        "replicas": 2
+      },
+      "position": {
+        "x": 810,
+        "y": 60
+      }
+    },
+    {
+      "id": "agent",
+      "type": "ai_agent",
+      "name": "Support agent",
+      "config": {
+        "model_calls": {
+          "type": "constant",
+          "mean": 2
+        },
+        "output_tokens": {
+          "type": "lognormal",
+          "mean": 120,
+          "cv": 0.4
+        }
+      },
+      "position": {
+        "x": 810,
+        "y": 180
+      }
+    },
+    {
+      "id": "llm",
+      "type": "llm",
+      "name": "Llama 3.3 70B",
+      "config": {
+        "model": "llama-3.3-70b"
+      },
+      "position": {
+        "x": 1060,
+        "y": 60
+      }
+    },
+    {
+      "id": "gpus",
+      "type": "gpu_server",
+      "name": "H200 node",
+      "config": {
+        "gpu_model": "H200-SXM",
+        "gpu_count": 8,
+        "model": "llama-3.3-70b",
+        "tensor_parallel": 2,
+        "precision": "fp8",
+        "speculative_decoding": {
+          "enabled": true
+        }
+      },
+      "position": {
+        "x": 1310,
+        "y": 60
+      }
+    },
+    {
+      "id": "mcp",
+      "type": "mcp_server",
+      "name": "CRM tools (MCP)",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 180
+      }
+    },
+    {
+      "id": "crm",
+      "type": "postgres",
+      "name": "CRM database",
+      "config": {},
+      "position": {
+        "x": 1310,
+        "y": 180
+      }
+    },
+    {
+      "id": "tts",
+      "type": "text_to_speech",
+      "name": "Text-to-speech",
+      "config": {
+        "replicas": 2
+      },
+      "position": {
+        "x": 810,
+        "y": 300
+      }
+    },
+    {
+      "id": "review",
+      "type": "human_review",
+      "name": "Escalation desk",
+      "config": {
+        "review_fraction": 0.02,
+        "reviewers": 5
+      },
+      "position": {
+        "x": 810,
+        "y": 420
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "callers--rt",
+      "source": "callers",
+      "target": "rt",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "rt--session",
+      "source": "rt",
+      "target": "session",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "session--asr",
+      "source": "session",
+      "target": "asr",
+      "type": "inference",
+      "config": {
+        "order": 0
+      }
+    },
+    {
+      "id": "session--agent",
+      "source": "session",
+      "target": "agent",
+      "type": "agent_handoff",
+      "config": {
+        "order": 1
+      }
+    },
+    {
+      "id": "session--tts",
+      "source": "session",
+      "target": "tts",
+      "type": "inference",
+      "config": {
+        "order": 2
+      }
+    },
+    {
+      "id": "session--review",
+      "source": "session",
+      "target": "review",
+      "type": "http",
+      "config": {
+        "order": 3
+      }
+    },
+    {
+      "id": "agent--llm",
+      "source": "agent",
+      "target": "llm",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "llm--gpus",
+      "source": "llm",
+      "target": "gpus",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "agent--mcp",
+      "source": "agent",
+      "target": "mcp",
+      "type": "tool_call",
+      "config": {}
+    },
+    {
+      "id": "mcp--crm",
+      "source": "mcp",
+      "target": "crm",
+      "type": "database_query",
+      "config": {}
+    }
+  ],
+  "simulation": {
+    "duration_s": 300,
+    "workloads": [
+      {
+        "id": "calls",
+        "entry_node": "callers",
+        "pattern": {
+          "type": "periodic",
+          "rps": 5,
+          "peak_rps": 12,
+          "period_s": 120
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 900,
+            "cv": 0.4
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 120,
+            "cv": 0.4
+          }
+        }
+      }
+    ]
+  }
+}

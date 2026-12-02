@@ -18,6 +18,7 @@
       "type": "object"
     },
     "Distribution": {
+      "additionalProperties": false,
       "description": "A configurable random distribution.\n\nUnits are whatever the owning field documents (usually milliseconds or tokens).\n``cv`` is the coefficient of variation (std / mean) used by normal and lognormal.",
       "properties": {
         "type": {

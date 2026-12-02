@@ -169,6 +169,13 @@ class SimulationManager:
                     msg = {"type": "simulation.progress", "simulation_id": h.run_id, **data}
                     h.last = msg
                     self.publish(h.run_id, msg)
+                    self.publish(h.run_id, {"type": "component.metrics", "simulation_id": h.run_id, "t": data["t"],
+                                            "components": data.get("components", {})})
+                    if data.get("requests"):
+                        g = data.get("global", {})
+                        self.publish(h.run_id, {"type": "request.completed", "simulation_id": h.run_id, "t": data["t"],
+                                                **data["requests"], "p50_ms": g.get("p50_ms"),
+                                                "p95_ms": g.get("p95_ms"), "p99_ms": g.get("p99_ms")})
                     for ev in data.get("events", []):
                         if ev["type"] in ("component.overloaded", "component.failed", "component.recovered"):
                             self.publish(h.run_id, {"type": ev["type"], "simulation_id": h.run_id, **ev})

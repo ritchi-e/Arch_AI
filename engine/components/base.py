@@ -66,6 +66,10 @@ class ComponentModel:
     incoming: ClassVar[set[str] | None] = None  # allowed incoming edge types (None = any request edge)
     default_incoming_edge: ClassVar[str] = "http"
     is_group: ClassVar[bool] = False
+    is_source: ClassVar[bool] = False  # generates its own traffic (e.g. scheduled jobs), like a client
+    group: ClassVar[str] = ""  # palette sub-group within the category
+    base_type: ClassVar[str] = ""  # the core model a variant derives from (economics, analysis); "" = own type
+    default_behaviour: ClassVar[dict[str, Any]] = {}  # failure defaults, e.g. spot preemption rates
 
     def __init__(self, node: Component, sim: "Simulation"):
         self.node = node
@@ -73,7 +77,7 @@ class ComponentModel:
         self.sim = sim
         self.env = sim.env
         self.cfg = self.parse_config(node.config)
-        self.behaviour = FailureBehaviour(**(node.behaviour or {}))
+        self.behaviour = FailureBehaviour(**{**self.default_behaviour, **(node.behaviour or {})})
         self.rng = sim.sampler.child(node.id)
         self.stats = sim.metrics.component(node.id)
         self.up = True
@@ -83,6 +87,11 @@ class ComponentModel:
         self.deps: list[Edge] = [e for e in sim.arch.out_edges(node.id) if e.type != EdgeType.contains]
 
     # -- plugin metadata --------------------------------------------------
+    @classmethod
+    def kind(cls) -> str:
+        """Core model type this plugin behaves as (its own type unless it is a registered variant)."""
+        return cls.base_type or cls.type
+
     @classmethod
     def parse_config(cls, raw: dict[str, Any]) -> BaseModel:
         return cls.Config(**{**cls.defaults, **(raw or {})})
@@ -109,6 +118,9 @@ class ComponentModel:
             "icon": cls.icon,
             "request_path": cls.request_path,
             "is_group": cls.is_group,
+            "is_source": cls.is_source,
+            "group": cls.group,
+            "base_type": cls.kind(),
             "incoming": sorted(cls.incoming) if cls.incoming is not None else None,
             "default_incoming_edge": cls.default_incoming_edge,
             "defaults": cls.parse_config({}).model_dump(mode="json"),
@@ -177,9 +189,11 @@ class ComponentModel:
         st.arrivals += 1
         if not self.up:
             st.record_error("unavailable")
+            st.extra["errors_originated"] += 1
             raise SimError("unavailable", self.id)
         if self.behaviour.error_rate and self.rng.random() < self.behaviour.error_rate:
             st.record_error("failed")
+            st.extra["errors_originated"] += 1
             raise SimError("failed", self.id, "intrinsic error")
         t0 = self.env.now
         span = None
@@ -191,6 +205,8 @@ class ComponentModel:
             result = yield from self.handle(req, edge)
         except SimError as e:
             st.record_error(e.kind)
+            if e.component == self.id:  # raised here, not propagated from a dependency
+                st.extra["errors_originated"] += 1
             if span:
                 span.end, span.status, span.detail = self.env.now, "error", str(e)
             raise

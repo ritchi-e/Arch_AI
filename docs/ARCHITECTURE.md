@@ -139,7 +139,7 @@ archsim/
 │   ├── workloads/           Distributions and traffic generators
 │   ├── resources/           Resource pools and the network model
 │   ├── core/                Simulator, request context, replications
-│   ├── components/          Plugin base class, registry, 58 component types
+│   ├── components/          Plugin base class, registry, 136 component types
 │   ├── agents/              Agent and orchestrator behaviour
 │   ├── inference/           LLM profiles, GPU roofline, continuous-batching scheduler
 │   ├── failures/            Failure injection and recovery
@@ -196,15 +196,15 @@ flowchart LR
 |---|---|
 | `graph/models.py` | `Architecture`, `Component`, `Edge` (12 edge types), `WorkloadSource`, `FailureSpec`, `SimulationConfig` |
 | `graph/validator.py` | Structural and semantic checks: unknown types, illegal edge types, synchronous cycles, missing entry points, configuration errors, model–GPU fit |
-| `workloads/` | Constant, ramp, step, spike, periodic, random, flash-crowd and custom patterns (non-homogeneous Poisson by thinning); closed-loop users with think time; trace replay; token-length distributions |
+| `workloads/` | Constant, ramp, step, spike, periodic, random, flash-crowd and custom patterns (non-homogeneous Poisson by thinning); closed-loop users with think time; trace replay; token-length distributions; k6 export of any workload (`k6.py`) |
 | `resources/pool.py` | FIFO pool with dynamic capacity and bounded queue. Busy units and queue length are integrated exactly over time. |
 | `resources/network.py` | Per-edge latency, jitter, bandwidth, reliability, partitions, inter-region delay |
 | `core/simulator.py` | Request execution, call semantics (timeouts, retries with back-off, circuit breakers), parallel fan-out, progress callbacks |
-| `components/` | `ComponentModel` base class and the plugin registry: 17 traditional, 16 AI, 8 compute, 8 network and 9 data-centre types |
+| `components/` | `ComponentModel` base class and the plugin registry: 51 traditional, 36 AI, 19 compute, 14 network and 16 data-centre types. Most are *variants* of a core behaviour model with a recorded `base_type` (ADR-021); `extended.py` adds rate limiting, semantic caching, third-party APIs, scheduled jobs, human review and payload-scaled inference. See [COMPONENT_CATALOG.md](COMPONENT_CATALOG.md) |
 | `inference/` | Model memory and FLOP profiles, prefill/decode roofline, iteration-level continuous batching with KV-cache admission, tensor/pipeline parallelism |
 | `agents/` | Agents (model calls plus tool calls, with context growth) and orchestrators (sequential, parallel, supervisor, hierarchical, conditional) |
 | `failures/` | Scheduled and random (MTBF/MTTR) crash, degrade, capacity-loss, partition and region failures |
-| `metrics/` | Per-component counters, windowed time series, reservoir percentiles, latency attribution, sampled traces |
+| `metrics/` | Per-component counters, windowed time series, reservoir percentiles, latency attribution, sampled traces, OTLP export (`otlp.py`) |
 | `analysis/` | Bottleneck detection with root-cause vs symptom attribution, rule-based recommendations as JSON patches, experiment drafting, run comparison |
 | `economics/` | Cloud and self-hosted cost, PUE-adjusted energy, carbon, unit economics |
 
@@ -283,7 +283,8 @@ its slice of the schema:
 | `components` | `/api/v1/components` | Plugin catalogue and per-type JSON Schemas |
 | `workloads` | `/api/v1/workloads` | Saved workloads, pattern templates, rate previews |
 | `simulations` | `/api/v1/simulations` | Submit, pause, resume, cancel, results, metrics, events, costs, recommendations, Markdown reports, comparison |
-| — (WebSocket) | `/ws/simulations/{id}` | Live progress, windowed metrics, events and the final status |
+| — (WebSocket) | `/ws/simulations/{id}` | `simulation.started/progress/completed/error`, `component.metrics`, `component.overloaded/failed/recovered` and batched `request.completed`; late subscribers get the current state first |
+| — (metrics) | `/metrics` | Prometheus exposition: runs by status, workers, WebSocket subscribers, API traffic |
 | `economics` | `/api/v1/economics` | Catalogues, cost estimates, GPU capacity estimates, GPU comparison |
 | `assistant` | `/api/v1/assistant` | Conversations, run analysis, applying recommendations, running experiments |
 | `challenges` | `/api/v1/challenges` | Scenarios, attempts, scoring, leaderboard |
@@ -376,12 +377,13 @@ which components were measured and which were modelled.
 
 | Adapter | Measures |
 |---|---|
-| `http` | Any HTTP endpoint |
+| `http` | Any HTTP endpoint (propagates W3C `traceparent`, so the service's own traces join ArchSim's) |
 | `redis` | GET/SET round-trips |
 | `postgres` | Read and write queries |
 | `docker` | An allow-listed image, started in an isolated container |
 | `kubernetes` | An allow-listed image deployed to an allowed namespace, or an existing Service |
 | `ray` | An existing Ray Serve deployment (never submits code) |
+| `kafka` | Produce latency or produce→consume round trip on a dedicated test topic |
 | `langgraph` | A LangGraph assistant run |
 | `vllm` | Streaming completions: TTFT, TPOT, token counts |
 
@@ -389,7 +391,7 @@ which components were measured and which were modelled.
 
 | Area | Folder | Highlights |
 |---|---|---|
-| Architecture Studio | `src/architecture` | React Flow canvas, palette of 58 components, schema-driven inspector forms, edge types inferred and validated on connect, grouping into regions, zones and racks, immutable versions, import/export |
+| Architecture Studio | `src/architecture` | React Flow canvas, grouped and searchable palette of 136 components, schema-driven inspector forms, edge types inferred and validated on connect, grouping into regions, zones and racks, immutable versions, import/export |
 | Simulation Lab | `src/simulation` | Workload and failure configuration, live WebSocket charts, overloaded nodes highlighted on the canvas, results, traces, comparison, Markdown reports |
 | Observability | `src/observability` | Metric explorer over every component's windowed series, heat-mapped mini canvas |
 | AI Infrastructure | `src/ai` | GPU capacity estimator and GPU comparison |
@@ -464,6 +466,7 @@ and reports means with Student-t 95% confidence intervals.
 |---|---|---|
 | Local development | `make api` and `make web` | SQLite, hot reload, Vite dev server proxying `/api` and `/ws` |
 | Containers | `docker compose up --build` | One multi-stage image (Node build → Python runtime, non-root user, health check) serving the API and the SPA on port 8000, plus PostgreSQL 17 (JSONB) and Redis 7. Real execution is off by default. |
+| Observability profile | `docker compose --profile observability up -d` | Adds Prometheus (scraping `/metrics`), Grafana with provisioned data sources and a platform dashboard, and Jaeger receiving OTLP traces exported from simulation runs |
 | Headless | `python -m engine.cli …` or `from engine.core.simulator import simulate` | No API, UI or database |
 
 `scripts/smoke_test.py <base-url>` checks any deployment end to end: health, the bundled UI, registration,
@@ -472,7 +475,8 @@ recommendations, economics, the assistant, challenges and the Markdown report.
 
 Configuration is read from environment variables (`DATABASE_URL`, `ARCHSIM_SECRET_KEY`,
 `ARCHSIM_WORKER_MODE`, `ARCHSIM_MAX_CONCURRENT_RUNS`, `ARCHSIM_ALLOW_REAL_EXECUTION`,
-`ARCHSIM_ASSISTANT_MODEL`, `ANTHROPIC_API_KEY`, `ARCHSIM_ALLOWED_IMAGES`, `ARCHSIM_K8S_NAMESPACES`).
+`ARCHSIM_ASSISTANT_MODEL`, `ANTHROPIC_API_KEY`, `ARCHSIM_ALLOWED_IMAGES`, `ARCHSIM_K8S_NAMESPACES`,
+`ARCHSIM_OTLP_ENDPOINT`).
 
 ## 16. Quality and verification
 

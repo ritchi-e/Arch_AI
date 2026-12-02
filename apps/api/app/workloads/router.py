@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
@@ -67,6 +68,20 @@ def preview(body: dict[str, Any], duration_s: float = 120, points: int = 120):
     wl = WorkloadSource(**body)
     return {"t": [duration_s * i / points for i in range(points + 1)],
             "rps": [rate_at(wl.pattern, duration_s * i / points, duration_s) for i in range(points + 1)]}
+
+
+class K6In(BaseModel):
+    workload: dict[str, Any]
+    target_url: str = Field("http://localhost:8080/", description="Default target; override with TARGET_URL at run time")
+    duration_s: float = Field(120, gt=0, le=86_400)
+    method: Literal["GET", "POST"] = "GET"
+
+
+@router.post("/k6", response_class=PlainTextResponse)
+def export_k6(body: K6In):
+    """k6 script reproducing a workload's arrival process against a real service."""
+    from engine.workloads.k6 import to_k6
+    return to_k6(WorkloadSource(**body.workload), body.target_url, body.duration_s, method=body.method)
 
 
 @router.post("", status_code=201)

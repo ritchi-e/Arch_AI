@@ -21,8 +21,27 @@ counted twice.
 | `docker` | `image` (allow-listed), `container_port`, `cpus`, `memory`, `path` |
 | `kubernetes` | `image` (allow-listed) or `existing_service`, `namespace` (allow-listed via `ARCHSIM_K8S_NAMESPACES`, default `archsim`), `container_port`, `cpu`, `memory`, `replicas`, `path`. Pods run non-root with a read-only root fs, no service-account token and all capabilities dropped; everything created is deleted on shutdown |
 | `ray` | `base_url`, `route`, `method`, `payload`, `health_path`, `dashboard_url`, `api_key_env`. Measures an existing Ray Serve deployment; never submits code |
+| `kafka` | `bootstrap_servers`, `topic` (dedicated test topic; internal topics refused), `message_bytes`, `mode` (`produce` / `roundtrip`), `acks`, `sasl_mechanism`, `sasl_username_env`, `sasl_password_env`. Needs `aiokafka` |
 | `langgraph` | `url`, `assistant_id`, `input`, `api_key_env` |
 | `vllm` | `base_url`, `model`, `api_key_env` (streams to measure TTFT/TPOT) |
 
 Use the vLLM measurements to calibrate `decode_efficiency` and `prefill_mfu` on GPU server
 components. They are recorded as `metadata.calibration_hint`.
+
+## Tracing real services
+
+The HTTP adapter sends a W3C `traceparent` header with every request and records its trace id in the
+measurement. If the service is instrumented with OpenTelemetry, its own spans join that trace, so
+measured and simulated traces can be compared side by side in Jaeger (see the `observability` Compose
+profile and `POST /api/v1/simulations/{id}/traces/export`).
+
+## Load testing with k6
+
+`POST /api/v1/workloads/k6` turns any workload into a k6 script with the same arrival process
+(`ramping-arrival-rate` stages that follow the simulated pattern, or `constant-vus` for closed-loop
+users). Run it against the real service and compare its percentiles with the simulation's prediction:
+
+```bash
+k6 run -e TARGET_URL=https://staging.example.test/api script.js
+```
+

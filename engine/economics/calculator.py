@@ -80,6 +80,7 @@ def estimate_costs(arch: Architecture, result: dict[str, Any] | None = None,
     amort_h = a.amortization_months * HOURS_PER_MONTH
     region_overrides: dict[str, dict] = {}
     equipment: dict[str, list] = defaultdict(list)
+    renewables: dict[str, Any] = {}
 
     def region_of(cid: str) -> str:
         return regions.get(cid) or a.default_region
@@ -113,9 +114,10 @@ def estimate_costs(arch: Architecture, result: dict[str, Any] | None = None,
         if not g or count <= 0:
             return
         gpu_count_total += count
-        if hosting == "cloud_rental" and a.deployment == "cloud":
+        if (hosting == "cloud_rental" and a.deployment == "cloud") or not g.get("acquisition_price"):
+            note = "" if g.get("acquisition_price") or hosting == "cloud_rental" else " (cloud-only; not sold)"
             add(cid, name, "gpu", g["rental_per_hour"] * count * mult(cid) * disc,
-                f"{count} x {gpu_model} @ ${g['rental_per_hour']}/GPU-h")
+                f"{count} x {gpu_model} @ ${g['rental_per_hour']}/GPU-h{note}")
         else:
             capex = g["acquisition_price"] * count * (1 + a.server_overhead_fraction)
             add(cid, name, "gpu", capex / amort_h,
@@ -131,7 +133,8 @@ def estimate_costs(arch: Architecture, result: dict[str, Any] | None = None,
             continue
         cls = registry.get(n.type)
         cfg = cls.parse_config(n.config)
-        cid, name, t = n.id, n.name or n.id, n.type
+        cid, name = n.id, n.name or n.id
+        t = cls.kind()  # variants are priced like the core model they derive from
         u = _util(result, cid, a.default_utilisation)
         comp_res = (result or {}).get("components", {}).get(cid, {})
         details = comp_res.get("details", {})
@@ -152,7 +155,39 @@ def estimate_costs(arch: Architecture, result: dict[str, Any] | None = None,
                     f"{tin:,} in x ${pin}/M + {tout:,} out x ${pout}/M over {duration:g}s", usage=True)
             if t == "embedding_model" and cfg.gpu_model and cfg.gpus_per_replica:
                 gpus(cid, name, cfg.gpu_model, cfg.gpus_per_replica * cfg.replicas, u, "cloud_rental")
-        elif t in ("postgres", "sql_database", "nosql_database"):
+        elif t == "media_model":
+            if cfg.gpu_model and cfg.gpus_per_replica:
+                gpus(cid, name, cfg.gpu_model, cfg.gpus_per_replica * cfg.replicas, u, "cloud_rental")
+            else:
+                instance(cid, name, cfg.instance_type, cfg.replicas, u)
+        elif t == "external_api":
+            calls = comp_res.get("details", {}).get("billable_calls", 0)
+            if cfg.price_per_1k_calls and calls:
+                add(cid, name + f" ({cfg.provider})", "third_party", calls / 1000 * cfg.price_per_1k_calls * 3600 / duration,
+                    f"{calls:,} calls x ${cfg.price_per_1k_calls}/1k over {duration:g}s", usage=True)
+        elif t == "human_review":
+            reviews = details.get("reviews", 0)
+            if reviews:
+                add(cid, name, "operations", reviews * cfg.cost_per_review * 3600 / duration,
+                    f"{reviews:,} reviews x ${cfg.cost_per_review} over {duration:g}s", usage=True)
+        elif t == "semantic_cache":
+            instance(cid, name, cfg.instance_type, cfg.replicas, u)
+        elif t == "scheduled_job":
+            instance(cid, name, cfg.instance_type, cfg.replicas, u)
+        elif t in ("transformer", "generator"):
+            add(cid, name, "facilities", cfg.price / amort_h, f"capex ${cfg.price:,} / {a.amortization_months} mo")
+            if t == "transformer":
+                equipment["transformer"].append(cfg)
+            elif cfg.standby_cost_per_month:
+                add(cid, name + " standby", "operations", cfg.standby_cost_per_month / HOURS_PER_MONTH,
+                    "fuel, testing and maintenance")
+        elif t == "battery_storage":
+            capex = cfg.capacity_kwh * cfg.price_per_kwh
+            add(cid, name, "facilities", capex / amort_h, f"{cfg.capacity_kwh:,.0f} kWh x ${cfg.price_per_kwh}/kWh / "
+                f"{a.amortization_months} mo")
+        elif t == "renewable_supply":
+            renewables[region_of(cid)] = cfg
+        elif t == "postgres":
             instance(cid, name, cfg.instance_type, 1 + cfg.read_replicas, u)
             add(cid, name + " storage", "storage",
                 cfg.storage_gb * (1 + cfg.read_replicas) * managed.get("block_storage_gb_month", 0.10) / HOURS_PER_MONTH,
@@ -161,7 +196,7 @@ def estimate_costs(arch: Architecture, result: dict[str, Any] | None = None,
             instance(cid, name, cfg.instance_type, cfg.replicas, u)
         elif t in ("kafka", "rabbitmq"):
             instance(cid, name, cfg.instance_type, cfg.brokers, u)
-        elif t in ("load_balancer", "load_balancing_network"):
+        elif t == "load_balancer":
             instance(cid, name, cfg.instance_type, cfg.replicas, u, "networking")
         elif t == "vector_db":
             instance(cid, name, cfg.instance_type, cfg.replicas, u)
@@ -212,11 +247,13 @@ def estimate_costs(arch: Architecture, result: dict[str, Any] | None = None,
 
     # derived PUE from explicit facility equipment
     derived_pue = None
-    if equipment.get("cooling_system") or equipment.get("ups") or equipment.get("pdu"):
+    if equipment.get("cooling_system") or equipment.get("ups") or equipment.get("pdu") or equipment.get("transformer"):
         cop = min((c.cop for c in equipment.get("cooling_system", [])), default=None)
         ups_eff = min((c.efficiency for c in equipment.get("ups", [])), default=1.0)
         pdu_eff = min((c.efficiency for c in equipment.get("pdu", [])), default=1.0)
         derived_pue = 1 + (1 / cop if cop else 0.35) + (1 / ups_eff - 1) + (1 / pdu_eff - 1) + 0.03
+        # transformers sit in series with UPS/PDU: their losses add
+        derived_pue += sum(1 / c.efficiency - 1 for c in equipment.get("transformer", []))
 
     energy = {}
     elec_hourly = 0.0
@@ -229,12 +266,17 @@ def estimate_costs(arch: Architecture, result: dict[str, Any] | None = None,
             ov.get("price") if ov.get("price") is not None else rc.get("electricity_price_per_kwh", 0.12))
         it_kw = w / 1000
         fac_kw = it_kw * pue
+        grid_carbon = rc.get("carbon_g_per_kwh", 400)
+        ren = renewables.get(region)
+        if ren is not None:  # blend renewable supply into price and carbon intensity
+            tariff = ren.share_of_energy * ren.price_per_kwh + (1 - ren.share_of_energy) * tariff
+            grid_carbon = ren.share_of_energy * ren.carbon_g_per_kwh + (1 - ren.share_of_energy) * grid_carbon
         charged = a.deployment == "self_hosted" or ov.get("deployment") in ("colocation", "owned")
         cost_h = fac_kw * tariff if charged else 0.0
         elec_hourly += cost_h
         it_kw_total += it_kw
         fac_kw_total += fac_kw
-        carbon_kg_h += fac_kw * rc.get("carbon_g_per_kwh", 400) / 1000
+        carbon_kg_h += fac_kw * grid_carbon / 1000
         energy[region] = {"it_kw": it_kw, "pue": pue, "facility_kw": fac_kw, "tariff_per_kwh": tariff,
                           "electricity_cost_per_hour": cost_h, "charged": charged,
                           "kwh_per_month": fac_kw * HOURS_PER_MONTH}

@@ -128,7 +128,7 @@ export default function Inspector() {
                   <code>password_env</code> with an environment variable name.</p>
                 <Field name="adapter" root={{}} schema={{ type: "object_json" }} value={c.adapter ?? undefined}
                   fallback={{ kind: "http", url: "http://localhost:8080/health", timeout_s: 10 }} onChange={(adapter) => updateNode(c.id, { adapter })} />
-                <p className="muted small">Adapters: http, redis, postgres, docker, kubernetes, ray, langgraph, vllm.</p>
+                <p className="muted small">Adapters: http, redis, postgres, kafka, docker, kubernetes, ray, langgraph, vllm.</p>
               </>
             )}
           </>

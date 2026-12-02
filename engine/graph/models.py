@@ -43,7 +43,7 @@ class Distribution(BaseModel):
     ``cv`` is the coefficient of variation (std / mean) used by normal and lognormal.
     """
 
-    model_config = ConfigDict(title="Distribution")
+    model_config = ConfigDict(title="Distribution", extra="forbid")
 
     type: Literal["constant", "normal", "lognormal", "exponential", "uniform", "empirical"] = "constant"
     mean: float = 0.0

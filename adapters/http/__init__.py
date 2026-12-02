@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 from adapters.base import ExecutionAdapter, Measurement, register_adapter
+from engine.metrics.otlp import traceparent
 
 
 @register_adapter
@@ -19,12 +20,15 @@ class HTTPAdapter(ExecutionAdapter):
 
     async def execute(self, request: dict[str, Any], context: dict[str, Any]) -> Measurement:
         s = self.settings
+        # W3C trace context: the service's own OpenTelemetry traces join ArchSim's trace id
+        tp = traceparent()
         t0 = time.perf_counter()
         try:
-            r = await self.client.request(s.get("method", "GET"), s["url"], json=s.get("body"))
+            r = await self.client.request(s.get("method", "GET"), s["url"], json=s.get("body"),
+                                          headers={"traceparent": tp})
             ok = r.status_code < 400 or r.status_code in s.get("ok_statuses", [])
             return Measurement(ok, time.perf_counter() - t0, error=None if ok else f"HTTP {r.status_code}",
-                               extra={"status": r.status_code, "bytes": len(r.content)})
+                               extra={"status": r.status_code, "bytes": len(r.content), "trace_id": tp.split("-")[1]})
         except httpx.HTTPError as e:
             return Measurement(False, time.perf_counter() - t0, error=type(e).__name__)
 

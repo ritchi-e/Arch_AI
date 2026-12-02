@@ -247,6 +247,38 @@ def report(simulation_id: str, db: Session = Depends(get_db), user: User = Depen
     return build_report(run, res.full_result_json, v.graph_json, recs)
 
 
+def _otlp(run: SimulationRun, db: Session) -> dict:
+    from engine.metrics.otlp import to_otlp
+    res = _result(db, run)
+    graph = db.get(ArchitectureVersion, run.architecture_version_id).graph_json
+    started = run.started_at or run.created_at
+    return to_otlp(res.full_result_json, run.id, started.timestamp() if started else 0.0,
+                   {n["id"]: n["type"] for n in graph.get("nodes", [])})
+
+
+@router.get("/simulations/{simulation_id}/traces/otlp")
+def traces_otlp(simulation_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Sampled request traces as OTLP/JSON (load into Jaeger, Tempo or any OpenTelemetry collector)."""
+    return _otlp(require_simulation(db, simulation_id, user), db)
+
+
+@router.post("/simulations/{simulation_id}/traces/export")
+def traces_export(simulation_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Push sampled traces to the operator-configured collector (ARCHSIM_OTLP_ENDPOINT); never a user-supplied URL."""
+    if not settings.otlp_endpoint:
+        raise HTTPException(409, "no OTLP endpoint configured (set ARCHSIM_OTLP_ENDPOINT)")
+    import httpx
+    body = _otlp(require_simulation(db, simulation_id, user), db)
+    spans = sum(len(ss["spans"]) for rs in body["resourceSpans"] for ss in rs["scopeSpans"])
+    try:
+        r = httpx.post(settings.otlp_endpoint.rstrip("/") + "/v1/traces", json=body, timeout=10)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"collector unreachable: {type(e).__name__}")
+    if r.status_code >= 400:
+        raise HTTPException(502, f"collector returned HTTP {r.status_code}")
+    return {"exported_spans": spans, "endpoint": settings.otlp_endpoint}
+
+
 @router.websocket("/ws/simulations/{simulation_id}")
 async def ws(websocket: WebSocket, simulation_id: str, token: str | None = None):
     db = SessionLocal()
@@ -270,6 +302,14 @@ async def ws(websocket: WebSocket, simulation_id: str, token: str | None = None)
         await websocket.close()
         return
     q = manager.subscribe(simulation_id)
+    # late subscribers first get the run's current state, so no lifecycle event is missed
+    h = manager.active.get(simulation_id)
+    if status == "running" or h is not None:
+        await websocket.send_json({"type": "simulation.started", "simulation_id": simulation_id, "replay": True})
+        if h is not None and getattr(h, "last", None):
+            await websocket.send_json(h.last)
+    else:
+        await websocket.send_json({"type": "simulation.status", "simulation_id": simulation_id, "stage": status})
     try:
         while True:
             try:

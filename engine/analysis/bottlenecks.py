@@ -36,6 +36,9 @@ def detect_bottlenecks(result: dict[str, Any], arch: Architecture) -> list[dict[
         contrib = c["latency_contribution_ms"]
         share = (contrib["queue"] + contrib["service"]) / e2e
         err_rate = c["errors"] / c["arrivals"] if c["arrivals"] else 0.0
+        # errors raised by this component itself (not failures propagated up from its dependencies)
+        own_errors = c.get("counters", {}).get("errors_originated", 0)
+        own_rate = own_errors / c["arrivals"] if c["arrivals"] else 0.0
         evidence = {
             "utilisation_avg": round(c["utilisation_avg"], 4),
             "utilisation_peak": round(c["utilisation_peak"], 4),
@@ -45,6 +48,7 @@ def detect_bottlenecks(result: dict[str, Any], arch: Architecture) -> list[dict[
             "latency_contribution_ms": round(contrib["queue"] + contrib["service"], 3),
             "latency_share": round(share, 4),
             "error_rate": round(err_rate, 4),
+            "errors_originated": own_errors,
         }
         reasons = []
         severity = 0.0
@@ -64,9 +68,9 @@ def detect_bottlenecks(result: dict[str, Any], arch: Architecture) -> list[dict[
         elif share >= 0.5:
             reasons.append("latency_dominant")
             severity = max(severity, 0.5)
-        if err_rate >= 0.01 and c["errors"] >= 5:
+        if own_rate >= 0.01 and own_errors >= 5:
             reasons.append("error_source")
-            severity = max(severity, 0.65 + min(0.3, err_rate))
+            severity = max(severity, 0.65 + min(0.3, own_rate))
         d = c.get("details", {})
         if d.get("kv_blocked_iterations", 0) > 0:
             kv = cs.get("kv_cache_util", [])

@@ -1,0 +1,262 @@
+{
+  "name": "Blackwell AI factory",
+  "description": "Owned GB200 NVL72 serving DeepSeek-V3 next to a B200 training cluster, with liquid cooling, substation, UPS, generators, batteries and a wind PPA. Use with Data-centre Economics.",
+  "nodes": [
+    {
+      "id": "region",
+      "type": "datacenter_region",
+      "name": "AI factory",
+      "config": {
+        "region": "us-west",
+        "deployment": "owned"
+      },
+      "metadata": {
+        "size": {
+          "width": 720,
+          "height": 530
+        }
+      },
+      "position": {
+        "x": 60,
+        "y": 240
+      }
+    },
+    {
+      "id": "rack",
+      "type": "gpu_rack",
+      "name": "NVL72 rack",
+      "config": {},
+      "parent_id": "region",
+      "metadata": {
+        "size": {
+          "width": 500,
+          "height": 200
+        }
+      },
+      "position": {
+        "x": 30,
+        "y": 50
+      }
+    },
+    {
+      "id": "nvl",
+      "type": "gb200_nvl72",
+      "name": "GB200 NVL72 (DeepSeek-V3)",
+      "config": {
+        "hosting": "self_hosted",
+        "prefix_cache_hit_ratio": 0.3
+      },
+      "parent_id": "rack",
+      "position": {
+        "x": 30,
+        "y": 50
+      }
+    },
+    {
+      "id": "nvlink",
+      "type": "nvlink_switch",
+      "name": "NVLink switch trays",
+      "config": {},
+      "parent_id": "rack",
+      "position": {
+        "x": 250,
+        "y": 50
+      }
+    },
+    {
+      "id": "fabric",
+      "type": "roce_fabric",
+      "name": "RoCE scale-out fabric",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 30,
+        "y": 50
+      }
+    },
+    {
+      "id": "train",
+      "type": "hpc_cluster",
+      "name": "Training cluster",
+      "config": {
+        "gpu_model": "B200",
+        "gpu_count": 512,
+        "hosting": "self_hosted"
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 250,
+        "y": 50
+      }
+    },
+    {
+      "id": "cool",
+      "type": "liquid_cooling",
+      "name": "Direct liquid cooling",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 470,
+        "y": 50
+      }
+    },
+    {
+      "id": "tx",
+      "type": "transformer",
+      "name": "Substation transformer",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 30,
+        "y": 160
+      }
+    },
+    {
+      "id": "ups",
+      "type": "ups",
+      "name": "UPS",
+      "config": {
+        "capacity_kw": 2000
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 250,
+        "y": 160
+      }
+    },
+    {
+      "id": "pdu",
+      "type": "pdu",
+      "name": "Rack PDUs",
+      "config": {
+        "capacity_kw": 150
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 470,
+        "y": 160
+      }
+    },
+    {
+      "id": "gen",
+      "type": "generator",
+      "name": "Backup generators",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 30,
+        "y": 270
+      }
+    },
+    {
+      "id": "bess",
+      "type": "battery_storage",
+      "name": "Battery storage",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 250,
+        "y": 270
+      }
+    },
+    {
+      "id": "ppa",
+      "type": "renewable_supply",
+      "name": "Wind PPA",
+      "config": {
+        "source": "ppa",
+        "share_of_energy": 0.6
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 470,
+        "y": 270
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "API customers",
+      "config": {
+        "rps": 40,
+        "ai_requests": true
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "gw",
+      "type": "inference_gateway",
+      "name": "Inference gateway",
+      "config": {},
+      "parent_id": "region",
+      "position": {
+        "x": 30,
+        "y": 380
+      }
+    },
+    {
+      "id": "llm",
+      "type": "llm",
+      "name": "DeepSeek-V3",
+      "config": {
+        "model": "deepseek-v3"
+      },
+      "parent_id": "region",
+      "position": {
+        "x": 250,
+        "y": 380
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "users--gw",
+      "source": "users",
+      "target": "gw",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "gw--llm",
+      "source": "gw",
+      "target": "llm",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "llm--nvl",
+      "source": "llm",
+      "target": "nvl",
+      "type": "inference",
+      "config": {}
+    }
+  ],
+  "simulation": {
+    "duration_s": 120,
+    "workloads": [
+      {
+        "id": "api",
+        "entry_node": "users",
+        "pattern": {
+          "type": "constant",
+          "rps": 40
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 3000,
+            "cv": 0.7
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 600,
+            "cv": 0.6
+          }
+        }
+      }
+    ]
+  }
+}

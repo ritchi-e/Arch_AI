@@ -231,3 +231,71 @@ class TrainingWorkloadModel(InfrastructureModel):
     icon = "dumbbell"
     description = "Background GPU training job: consumes GPU-hours, power and budget (not request-driven)."
     Config = TrainingConfig
+
+
+# ---------------------------------------------------------------------------
+# Power supply and energy sourcing
+# ---------------------------------------------------------------------------
+
+
+class TransformerConfig(BaseConfig):
+    capacity_kva: float = Field(2500, gt=0)
+    efficiency: float = Field(0.985, gt=0, le=1, description="Conversion efficiency (losses add to facility energy)")
+    price: float = 250_000
+
+
+class TransformerModel(InfrastructureModel):
+    type = "transformer"
+    label = "Transformer / Substation"
+    category = "datacenter"
+    icon = "power"
+    description = "Medium-to-low voltage conversion; its losses sit in series with UPS and PDU losses."
+    Config = TransformerConfig
+
+
+class GeneratorConfig(BaseConfig):
+    capacity_kw: float = Field(2000, gt=0)
+    fuel: Literal["diesel", "gas", "hvo"] = "diesel"
+    price: float = 600_000
+    standby_cost_per_month: float = Field(3000, ge=0, description="Fuel storage, testing and maintenance")
+
+
+class GeneratorModel(InfrastructureModel):
+    type = "generator"
+    label = "Backup Generator"
+    category = "datacenter"
+    icon = "fuel"
+    description = "Standby power for utility outages; capital and standby cost (not in the normal power path)."
+    Config = GeneratorConfig
+
+
+class BatteryStorageConfig(BaseConfig):
+    capacity_kwh: float = Field(4000, gt=0)
+    power_kw: float = Field(1000, gt=0)
+    price_per_kwh: float = Field(300, ge=0)
+
+
+class BatteryStorageModel(InfrastructureModel):
+    type = "battery_storage"
+    label = "Battery Energy Storage"
+    category = "datacenter"
+    icon = "battery-charging"
+    description = "Battery energy storage (BESS) for ride-through and peak shaving; capital cost."
+    Config = BatteryStorageConfig
+
+
+class RenewableSupplyConfig(BaseConfig):
+    source: Literal["onsite_solar", "onsite_wind", "ppa"] = "ppa"
+    share_of_energy: float = Field(0.5, ge=0, le=1, description="Share of facility energy covered")
+    price_per_kwh: float = Field(0.06, ge=0, description="PPA or levelised on-site price")
+    carbon_g_per_kwh: float = Field(20, ge=0, description="Lifecycle emissions of the renewable supply")
+
+
+class RenewableSupplyModel(InfrastructureModel):
+    type = "renewable_supply"
+    label = "Renewable Energy Supply"
+    category = "datacenter"
+    icon = "sun"
+    description = ("On-site solar/wind or a power purchase agreement covering a share of facility energy; "
+                   "blends the electricity price and carbon intensity of its region.")
+    Config = RenewableSupplyConfig

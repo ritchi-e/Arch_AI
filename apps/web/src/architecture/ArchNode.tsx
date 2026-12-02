@@ -7,17 +7,27 @@ import { Glyph } from "./glyphs";
 
 function summary(c: any, type: string): string {
   const k = c.config ?? {};
-  const d = (useStudio.getState().types[type]?.defaults) ?? {};
+  const meta = useStudio.getState().types[type];
+  const d = meta?.defaults ?? {};
   const v = (x: string) => k[x] ?? d[x];
-  if (type === "client") return `${v("rps")} rps`;
-  if (["gpu_server", "inference_server", "gpu_instance"].includes(type)) return `${v("gpu_count")}× ${v("gpu_model")} · ${v("model")} · TP${v("tensor_parallel")}`;
-  if (["llm", "multimodal_llm", "embedding_model"].includes(type)) return v("model");
-  if (["postgres", "sql_database", "nosql_database"].includes(type)) return `${v("max_connections")} conns${v("read_replicas") ? ` · ${v("read_replicas")} replicas` : ""}`;
-  if (type === "redis") return `hit ${Math.round((v("hit_ratio") ?? 0) * 100)}%`;
-  if (type === "kafka" || type === "rabbitmq") return `${v("partitions")} part · ${v("consumers")} consumers`;
-  if (type === "ai_agent") return `${v("model_calls")?.mean ?? "?"} calls/run`;
-  if (type === "agent_orchestrator") return v("pattern");
-  if (type === "load_balancer") return v("strategy");
+  const kind = meta?.base_type || type; // variants (TPU slice, MongoDB, Pulsar...) summarise like their base
+  const pct = (x: number | undefined) => `${Math.round((x ?? 0) * 100)}%`;
+  if (kind === "client") return `${v("rps")} rps`;
+  if (kind === "gpu_server") return `${v("gpu_count")}× ${v("gpu_model")} · ${v("model")} · TP${v("tensor_parallel")}`;
+  if (["llm", "multimodal_llm", "embedding_model"].includes(kind)) return v("model");
+  if (kind === "postgres") return `${v("max_connections")} conns${v("read_replicas") ? ` · ${v("read_replicas")} replicas` : ""}`;
+  if (kind === "redis" || kind === "semantic_cache") return `hit ${pct(v("hit_ratio"))}`;
+  if (kind === "kafka" || kind === "rabbitmq") return `${v("partitions")} part · ${v("consumers")} consumers`;
+  if (kind === "ai_agent") return `${v("model_calls")?.mean ?? "?"} calls/run`;
+  if (kind === "agent_orchestrator") return v("pattern");
+  if (kind === "load_balancer") return v("strategy");
+  if (kind === "rate_limiter") return `${v("rate_per_s")} req/s · burst ${v("burst")}`;
+  if (kind === "external_api") return v("rate_limit_per_s") ? `limit ${v("rate_limit_per_s")}/s` : v("provider");
+  if (kind === "scheduled_job") return `every ${v("interval_s")}s · ${v("items_per_run")?.mean ?? "?"} items`;
+  if (kind === "human_review") return `${pct(v("review_fraction"))} reviewed · ${v("reviewers")} people`;
+  if (kind === "media_model") return `${v("replicas")}× ${v("gpus_per_replica") ? v("gpu_model") : "CPU"} · ${v("unit_name")}`;
+  if (kind === "renewable_supply") return `${pct(v("share_of_energy"))} of energy`;
+  if (kind === "cooling_system") return `COP ${v("cop")}`;
   if (v("replicas") !== undefined && v("workers_per_replica") !== undefined) return `${v("replicas")} × ${v("workers_per_replica")} workers`;
   if (v("replicas") !== undefined) return `${v("replicas")} replicas`;
   return "";

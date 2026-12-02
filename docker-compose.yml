@@ -2,6 +2,11 @@
 #
 #   docker compose up --build        ->  http://localhost:8000
 #
+# Optional observability stack (Prometheus, Grafana, Jaeger):
+#
+#   docker compose --profile observability up --build -d
+#   Grafana http://localhost:3000 · Prometheus http://localhost:9090 · Jaeger http://localhost:16686
+#
 # Optional environment (shell or .env file):
 #   ARCHSIM_SECRET_KEY   token signing key; generated inside the container if unset
 #   ANTHROPIC_API_KEY    enables the Claude-powered assistant
@@ -21,6 +26,7 @@ services:
       ARCHSIM_MAX_CONCURRENT_RUNS: "4"
       ARCHSIM_ALLOW_REAL_EXECUTION: "0"   # enable deliberately; real adapters call real software
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ARCHSIM_OTLP_ENDPOINT: ${ARCHSIM_OTLP_ENDPOINT:-http://jaeger:4318}   # trace export target (observability profile)
     ports: ["${ARCHSIM_PORT:-8000}:8000"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -38,6 +44,37 @@ services:
 
   redis:
     image: redis:7
+    restart: unless-stopped
+
+  # -- observability profile ----------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["observability"]
+    volumes: ["./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles: ["observability"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/archsim-platform.json
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.64.0
+    profiles: ["observability"]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686"]
     restart: unless-stopped
 
 volumes:

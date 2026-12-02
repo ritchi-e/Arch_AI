@@ -41,6 +41,9 @@ export interface ComponentType {
   icon: string;
   request_path: boolean;
   is_group: boolean;
+  is_source: boolean;
+  group: string;
+  base_type: string;
   incoming: string[] | null;
   default_incoming_edge: string;
   defaults: Record<string, any>;

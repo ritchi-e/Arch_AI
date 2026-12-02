@@ -17,6 +17,12 @@ from engine.resources.pool import ResourcePool
 GPU_TYPES = {"gpu_server", "inference_server"}
 
 
+def _kind(sim, node_id: str) -> str:
+    """Core model type of a node (variants such as TPU slices behave as GPU servers)."""
+    from engine.components import registry  # local import: registry imports this module
+    return registry.kind_of(sim.arch.node(node_id).type)
+
+
 def _record_tokens(sim, model_name: str, cid: str, tin: int, tout: int, hosted: bool) -> None:
     c = sim.metrics.counters
     c["input_tokens"] += tin
@@ -30,6 +36,17 @@ def _record_tokens(sim, model_name: str, cid: str, tin: int, tout: int, hosted: 
 # ---------------------------------------------------------------------------
 # GPU inference server
 # ---------------------------------------------------------------------------
+
+
+class SpeculativeDecodingConfig(BaseConfig):
+    enabled: bool = False
+    mean_accepted_tokens: float = Field(2.5, ge=1, le=16,
+                                        description="Average tokens accepted per verification step (draft + 1)")
+    draft_overhead: float = Field(0.15, ge=0, le=2, description="Extra step time spent running the draft model")
+
+    @property
+    def speedup(self) -> float:
+        return self.mean_accepted_tokens / (1 + self.draft_overhead) if self.enabled else 1.0
 
 
 class GPUServerConfig(BaseConfig):
@@ -54,6 +71,11 @@ class GPUServerConfig(BaseConfig):
     ram_gb: int = 1024
     network_bandwidth_gbps: float = 400
     hosting: Literal["cloud_rental", "self_hosted"] = "cloud_rental"
+    prefix_cache_hit_ratio: float = Field(
+        0.0, ge=0, le=0.95,
+        description="Share of prompt tokens served from the prefix cache (shared system prompts, multi-turn "
+                    "history); those tokens skip prefill compute but still occupy KV cache")
+    speculative_decoding: SpeculativeDecodingConfig = Field(default_factory=lambda: SpeculativeDecodingConfig())
 
 
 class GPUServerModel(ComponentModel):
@@ -76,7 +98,8 @@ class GPUServerModel(ComponentModel):
         if not self.profile.fits:
             raise ValueError(f"{self.id}: {self.profile.reason}")
         self.replicas = [ReplicaScheduler(self.env, self.profile, c.max_num_seqs, f"{self.id}/r{i}",
-                                          c.scheduling_policy, ready_at=c.model_load_s, owner=self.id)
+                                          c.scheduling_policy, ready_at=c.model_load_s, owner=self.id,
+                                          decode_speedup=c.speculative_decoding.speedup)
                          for i in range(self.profile.replicas)]
         self.ttft = Reservoir(20_000, 3)
         self.tpot = Reservoir(20_000, 4)
@@ -166,6 +189,9 @@ class GPUServerModel(ComponentModel):
             raise SimError("queue_full", self.id, "inference queue full")
         r = min(ups, key=lambda x: (x.load, self.rng.random()))
         seq = Sequence(req, tin, tout, self.env.now, self.env.event())
+        if self.cfg.prefix_cache_hit_ratio:
+            seq.cached_tokens = min(tin - 1, int(tin * self.cfg.prefix_cache_hit_ratio))
+            self.stats.extra["prefix_cache_tokens"] += seq.cached_tokens
         r.submit(seq)
         yield seq.done
         now = self.env.now
@@ -215,8 +241,8 @@ class LLMModel(ComponentModel):
     default_incoming_edge = "inference"
 
     def initialize(self) -> None:
-        self.backends = [e for e in self.deps if self.sim.arch.node(e.target).type in GPU_TYPES
-                         or self.sim.arch.node(e.target).type in ("inference_gateway", "llm")]
+        self.backends = [e for e in self.deps
+                         if _kind(self.sim, e.target) in GPU_TYPES | {"inference_gateway", "llm", "semantic_cache"}]
         self.hosted = not self.backends
         prof = self.sim.catalog.hosted_models.get(self.cfg.model, {}) if self.hosted else {}
         if self.hosted and not prof:
@@ -426,8 +452,8 @@ class RAGPipelineModel(ServiceModel):
 
     def downstream(self, req: Request) -> Gen:
         for e in self.matching(self.deps, req):
-            if self.sim.arch.node(e.target).type in ("llm", "multimodal_llm", "gpu_server", "model_router",
-                                                       "inference_gateway"):
+            if _kind(self.sim, e.target) in ("llm", "multimodal_llm", "gpu_server", "model_router",
+                                             "inference_gateway", "semantic_cache"):
                 sub = req.child(self.sim.next_id(), input_tokens=req.input_tokens + self.cfg.retrieved_context_tokens)
                 yield from self.sim.call(e, sub)
             else:

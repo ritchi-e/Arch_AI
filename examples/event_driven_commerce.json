@@ -1,0 +1,345 @@
+{
+  "name": "Event-driven commerce",
+  "description": "Global LB and a GraphQL BFF fanning out to catalog, cart and orders; PgBouncer protects Postgres; order events feed a stream processor, emails and a warehouse also loaded by a scheduled ETL.",
+  "nodes": [
+    {
+      "id": "shoppers",
+      "type": "client",
+      "name": "Shoppers",
+      "config": {
+        "rps": 800
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "glb",
+      "type": "global_load_balancer",
+      "name": "Global LB",
+      "config": {},
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "bff",
+      "type": "graphql_gateway",
+      "name": "Storefront BFF",
+      "config": {
+        "replicas": 3
+      },
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "catalog",
+      "type": "microservice",
+      "name": "Catalog",
+      "config": {
+        "replicas": 4
+      },
+      "position": {
+        "x": 810,
+        "y": 60
+      }
+    },
+    {
+      "id": "mc",
+      "type": "memcached",
+      "name": "Catalog cache",
+      "config": {
+        "hit_ratio": 0.9
+      },
+      "position": {
+        "x": 1060,
+        "y": 60
+      }
+    },
+    {
+      "id": "docs",
+      "type": "mongodb",
+      "name": "Product documents",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 180
+      }
+    },
+    {
+      "id": "cart",
+      "type": "microservice",
+      "name": "Cart",
+      "config": {
+        "replicas": 3
+      },
+      "position": {
+        "x": 810,
+        "y": 180
+      }
+    },
+    {
+      "id": "kv",
+      "type": "dynamodb",
+      "name": "Cart store",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 300
+      }
+    },
+    {
+      "id": "orders",
+      "type": "microservice",
+      "name": "Orders",
+      "config": {
+        "replicas": 3
+      },
+      "position": {
+        "x": 810,
+        "y": 300
+      }
+    },
+    {
+      "id": "pool",
+      "type": "connection_pooler",
+      "name": "PgBouncer",
+      "config": {
+        "workers_per_replica": 80
+      },
+      "position": {
+        "x": 1060,
+        "y": 420
+      }
+    },
+    {
+      "id": "pg",
+      "type": "postgres",
+      "name": "Orders DB",
+      "config": {
+        "max_connections": 100,
+        "read_replicas": 1
+      },
+      "position": {
+        "x": 1310,
+        "y": 60
+      }
+    },
+    {
+      "id": "pay",
+      "type": "payment_gateway",
+      "name": "Payments",
+      "config": {},
+      "position": {
+        "x": 1060,
+        "y": 540
+      }
+    },
+    {
+      "id": "bus",
+      "type": "kafka",
+      "name": "Order events",
+      "config": {
+        "partitions": 24,
+        "consumers": 6
+      },
+      "position": {
+        "x": 1060,
+        "y": 660
+      }
+    },
+    {
+      "id": "stream",
+      "type": "stream_processor",
+      "name": "Fraud & analytics stream",
+      "config": {},
+      "position": {
+        "x": 1310,
+        "y": 180
+      }
+    },
+    {
+      "id": "dw",
+      "type": "data_warehouse",
+      "name": "Warehouse",
+      "config": {},
+      "position": {
+        "x": 1560,
+        "y": 60
+      }
+    },
+    {
+      "id": "mail",
+      "type": "email_service",
+      "name": "Order emails",
+      "config": {
+        "rate_limit_per_s": 50
+      },
+      "position": {
+        "x": 1310,
+        "y": 300
+      }
+    },
+    {
+      "id": "etl",
+      "type": "etl_pipeline",
+      "name": "Nightly ETL",
+      "config": {
+        "interval_s": 120,
+        "items_per_run": {
+          "type": "constant",
+          "mean": 2000
+        }
+      },
+      "position": {
+        "x": 60,
+        "y": 180
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "shoppers--glb",
+      "source": "shoppers",
+      "target": "glb",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "glb--bff",
+      "source": "glb",
+      "target": "bff",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "bff--catalog",
+      "source": "bff",
+      "target": "catalog",
+      "type": "rpc",
+      "config": {}
+    },
+    {
+      "id": "bff--cart",
+      "source": "bff",
+      "target": "cart",
+      "type": "rpc",
+      "config": {}
+    },
+    {
+      "id": "bff--orders",
+      "source": "bff",
+      "target": "orders",
+      "type": "rpc",
+      "config": {
+        "condition": "write"
+      }
+    },
+    {
+      "id": "catalog--mc",
+      "source": "catalog",
+      "target": "mc",
+      "type": "cache_access",
+      "config": {}
+    },
+    {
+      "id": "catalog--docs",
+      "source": "catalog",
+      "target": "docs",
+      "type": "database_query",
+      "config": {}
+    },
+    {
+      "id": "cart--kv",
+      "source": "cart",
+      "target": "kv",
+      "type": "database_query",
+      "config": {}
+    },
+    {
+      "id": "orders--pool",
+      "source": "orders",
+      "target": "pool",
+      "type": "database_query",
+      "config": {
+        "order": 0
+      }
+    },
+    {
+      "id": "pool--pg",
+      "source": "pool",
+      "target": "pg",
+      "type": "database_query",
+      "config": {}
+    },
+    {
+      "id": "orders--pay",
+      "source": "orders",
+      "target": "pay",
+      "type": "http",
+      "config": {
+        "order": 1,
+        "timeout_ms": 3000,
+        "retries": 1
+      }
+    },
+    {
+      "id": "orders--bus",
+      "source": "orders",
+      "target": "bus",
+      "type": "message_publish",
+      "config": {
+        "order": 2
+      }
+    },
+    {
+      "id": "bus--stream",
+      "source": "bus",
+      "target": "stream",
+      "type": "message_consume",
+      "config": {}
+    },
+    {
+      "id": "bus--mail",
+      "source": "bus",
+      "target": "mail",
+      "type": "message_consume",
+      "config": {}
+    },
+    {
+      "id": "stream--dw",
+      "source": "stream",
+      "target": "dw",
+      "type": "database_query",
+      "config": {}
+    },
+    {
+      "id": "etl--dw",
+      "source": "etl",
+      "target": "dw",
+      "type": "database_query",
+      "config": {}
+    }
+  ],
+  "simulation": {
+    "duration_s": 180,
+    "workloads": [
+      {
+        "id": "shop",
+        "entry_node": "shoppers",
+        "read_ratio": 0.9,
+        "pattern": {
+          "type": "spike",
+          "rps": 600,
+          "peak_rps": 2400,
+          "start_s": 60,
+          "duration_s": 30
+        }
+      }
+    ]
+  }
+}

@@ -8,30 +8,39 @@ export default function Palette({ onAdd }: { onAdd: (type: string) => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({ traditional: true, ai: true });
   const groups = useMemo(() => {
-    const out: Record<string, any[]> = {};
+    // category -> sub-group -> components (search matches label, type, description and group)
+    const out: Record<string, Record<string, any[]>> = {};
+    const needle = q.toLowerCase();
     for (const c of data?.components ?? []) {
-      if (q && !`${c.label} ${c.type} ${c.description}`.toLowerCase().includes(q.toLowerCase())) continue;
-      (out[c.category] ??= []).push(c);
+      if (q && !`${c.label} ${c.type} ${c.description} ${c.group}`.toLowerCase().includes(needle)) continue;
+      ((out[c.category] ??= {})[c.group || "Other"] ??= []).push(c);
     }
     return out;
   }, [data, q]);
+  const count = (cat: string) => Object.values(groups[cat] ?? {}).reduce((n, l) => n + l.length, 0);
   return (
     <aside className="palette">
       <input className="search" placeholder="Search components…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="palette-scroll">
-        {Object.entries(data?.categories ?? {}).map(([cat, title]) => groups[cat]?.length ? (
+        {Object.entries(data?.categories ?? {}).map(([cat, title]) => count(cat) ? (
           <div key={cat} className="pal-group">
             <button className="pal-h" onClick={() => setOpen({ ...open, [cat]: !(open[cat] || q) })}>
-              <span className="dot" style={{ background: CATEGORY_COLORS[cat] }} />{title}<span className="muted">{groups[cat].length}</span>
+              <span className="dot" style={{ background: CATEGORY_COLORS[cat] }} />{title}<span className="muted">{count(cat)}</span>
               <span className="chev">{open[cat] || q ? "▾" : "▸"}</span>
             </button>
-            {(open[cat] || q) && groups[cat].map((c) => (
-              <div key={c.type} className="pal-item" draggable title={c.description}
-                onDragStart={(e) => { e.dataTransfer.setData("application/archsim", c.type); e.dataTransfer.effectAllowed = "move"; }}
-                onDoubleClick={() => onAdd(c.type)}>
-                <span className="pal-icon" style={{ color: CATEGORY_COLORS[cat] }}><Glyph name={c.icon} /></span>
-                <span>{c.label}</span>
-                {c.is_group && <span className="badge tiny">group</span>}
+            {(open[cat] || q) && Object.entries(groups[cat]).map(([group, items]) => (
+              <div key={group} className="pal-sub">
+                <div className="pal-sub-h">{group}</div>
+                {items.map((c) => (
+                  <div key={c.type} className="pal-item" draggable title={c.description}
+                    onDragStart={(e) => { e.dataTransfer.setData("application/archsim", c.type); e.dataTransfer.effectAllowed = "move"; }}
+                    onDoubleClick={() => onAdd(c.type)}>
+                    <span className="pal-icon" style={{ color: CATEGORY_COLORS[cat] }}><Glyph name={c.icon} /></span>
+                    <span>{c.label}</span>
+                    {c.is_group && <span className="badge tiny">group</span>}
+                    {c.is_source && <span className="badge tiny">source</span>}
+                  </div>
+                ))}
               </div>
             ))}
           </div>

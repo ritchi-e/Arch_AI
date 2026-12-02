@@ -15,7 +15,7 @@ ask an AI engineer why it behaved the way it did.
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude-tool--calling-D97757)
-![Tests](https://img.shields.io/badge/tests-33_passing-2EA44F)
+![Tests](https://img.shields.io/badge/tests-52_passing-2EA44F)
 
 [Overview](#overview) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [Validation](#validation) · [Documentation](#documentation)
 
@@ -44,16 +44,22 @@ learners who want intuition for distributed systems that a whiteboard cannot giv
 ## Features
 
 ### Architecture Studio
-A React Flow canvas with **58 component types** in five categories:
-- *traditional:* load balancers, databases, caches, queues;
-- *AI:* LLMs, agents, orchestrators, model routers, vector stores, RAG pipelines;
-- *compute:* VMs, containers, GPU nodes, serverless;
-- *network:* regions, zones, CDN, VPN;
-- *data centre:* racks, power, cooling, UPS.
+A React Flow canvas with **136 component types** in five categories, organised into palette groups
+and searchable. The [full catalogue](docs/COMPONENT_CATALOG.md) is generated from the code.
+
+| Category | Highlights |
+|---|---|
+| **Traditional (51)** | Load balancers, WAF, API and GraphQL gateways, rate limiters, service tiers, PostgreSQL, MongoDB, Cassandra, DynamoDB, distributed SQL, warehouses, time-series and graph databases, connection poolers, Redis and Memcached, Kafka, Pulsar, NATS, SQS, pub/sub, stream and batch processors, workflow engines, ETL, payments, email, SMS |
+| **AI (36)** | Hosted and self-hosted LLMs, GPU inference servers, inference gateways, model routers, semantic caches, embeddings, rerankers, vector stores, RAG pipelines, RAG ingestion, agents, orchestrators, MCP tool servers, code sandboxes, browser tools, agent memory, knowledge graphs, guardrails, PII redaction, evaluation, model monitoring, human review, speech-to-text, text-to-speech, image generation, vision/OCR, classical ML, batch inference, fine-tuning |
+| **Compute (19)** | VMs, bare metal, spot pools with preemption, containers, serverless, Kubernetes, Ray, HPC/Slurm, edge nodes, scheduled jobs, and accelerators: NVIDIA (H100 to GB200 NVL72), AMD MI300X–MI355X, Intel Gaudi 3, Google TPU v5e/v5p/v6e, AWS Trainium2 and Inferentia2 |
+| **Network (14)** | Switches, routers, firewalls, service mesh, NAT and VPN gateways, dedicated interconnects, inter-region links, InfiniBand, NVLink and RoCE fabrics |
+| **Data centre (16)** | Regions and zones, server, GPU, storage and network racks, PDUs, UPS, transformers, generators, battery storage, air, liquid and immersion cooling, chiller plants, renewable supply / PPAs |
 
 Every component's configuration form is generated from its typed schema. Connections are typed
 (HTTP, RPC, database query, inference, agent handoff, tool call, …) and validated as you draw them.
-Saved versions are immutable and can be duplicated, exported and imported.
+Saved versions are immutable and can be duplicated, exported and imported. Ten starter templates
+range from the classic load-balancer experiment to an enterprise LLM platform, event-driven commerce,
+a voice AI agent and a Blackwell AI factory.
 
 ### Discrete-event simulation engine
 Written in Python on SimPy and independent of the web stack. It models:
@@ -69,19 +75,29 @@ Runs are seeded and reproducible, and replications report 95% confidence interva
 
 ### AI and GPU infrastructure
 - **Agent workflows:** sequential, parallel, supervisor, hierarchical and conditional patterns, with
-  tool calls and growing context windows.
+  tool calls, MCP servers, sandboxes, growing context windows and human-in-the-loop review.
 - **LLM serving:** a continuous-batching scheduler with KV-cache admission, a prefill/decode roofline,
-  and tensor/pipeline parallelism. Reports TTFT, TPOT and tokens per second.
+  tensor/pipeline parallelism, **prefix caching** and **speculative decoding**. Reports TTFT, TPOT and
+  tokens per second, for dense and mixture-of-experts models (Llama 3/4, DeepSeek-V3/R1, Qwen3, gpt-oss, …)
+  on 20 accelerators.
+- **LLM platform patterns:** semantic caching, model routing, rate limiting, and batch inference jobs
+  that compete with online traffic for the same GPUs.
 - **Capacity planner:** the cheapest GPU configuration that meets a target load.
 
 ### Economics, energy and carbon
-- Cloud rental vs self-hosted capex.
-- PUE, electricity tariffs, idle vs loaded power, and carbon intensity.
+- Cloud rental vs self-hosted capex, third-party API usage and human-review cost.
+- PUE derived from the cooling, UPS, PDU and transformer you model; electricity tariffs, idle vs loaded
+  power, and carbon intensity blended with renewable supply.
 - Unit economics: cost per request, per million tokens and per completed agent workflow.
 
 ### Observability
 Windowed time series for every component, latency attribution (queueing vs service time), sampled
 request traces, and a metric explorer linked to a heat-mapped view of the architecture.
+- **OpenTelemetry:** sampled traces export as OTLP to Jaeger, Tempo or any collector, with each
+  component as its own service. The HTTP adapter propagates W3C `traceparent`, so real services' traces
+  join the same trace ids.
+- **Prometheus and Grafana:** the platform exposes `/metrics`; an optional Compose profile starts
+  Prometheus, Grafana (with a provisioned dashboard) and Jaeger.
 
 ### AI Engineering Assistant
 Uses Claude with tool calling over the platform's own analysis APIs. Answers are labelled
@@ -90,10 +106,11 @@ speculation. The assistant cannot edit your design: it proposes changes, and you
 version. Without an API key, a deterministic analyst uses the same tools.
 
 ### Hybrid execution
-Optional adapters measure real components: HTTP, Redis, PostgreSQL, Docker, Kubernetes, Ray Serve,
-LangGraph and vLLM. The measured latency distributions then replace modelled ones, and the simulation
-extrapolates to the target load. Every result is labelled *simulated*, *measured* or
-*measured-derived*.
+Optional adapters measure real components: HTTP, Redis, PostgreSQL, Kafka, Docker, Kubernetes,
+Ray Serve, LangGraph and vLLM. The measured latency distributions then replace modelled ones, and the
+simulation extrapolates to the target load. Every result is labelled *simulated*, *measured* or
+*measured-derived*. Any workload can be exported as a **k6** script with the same arrival process, so
+predictions can be checked against a real load test.
 
 ### Challenges
 Six graded scenarios: *Scale the web tier*, *Take load off the database*, *Drain the event backlog*,
@@ -104,6 +121,10 @@ Each is scored, with a leaderboard.
   <tr>
     <td width="50%"><img src="docs/images/results.png" alt="Simulation results with throughput, latency percentiles, bottlenecks and latency attribution"/><br/><sub><b>Results.</b> Throughput levels off at about 1,120 req/s while p99 climbs to 6.3 s. The bottleneck panel shows the evidence for each overloaded component.</sub></td>
     <td width="50%"><img src="docs/images/observability.png" alt="Observability metric explorer with a heat-mapped architecture"/><br/><sub><b>Observability.</b> Per-component utilisation over time, linked to a heat-mapped view of the architecture.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/llm-platform-live.png" alt="Enterprise LLM platform template running live"/><br/><sub><b>Enterprise LLM platform.</b> WAF, rate limiter, PII redaction, semantic cache and a model router in front of self-hosted gpt-oss and a frontier API. The H100 pool saturates while the rate limiter sheds load.</sub></td>
+    <td width="50%"><img src="docs/images/commerce.png" alt="Event-driven commerce template"/><br/><sub><b>Event-driven commerce.</b> GraphQL BFF fan-out, PgBouncer in front of Postgres, payments, Kafka feeding a stream processor, emails and a warehouse that a scheduled ETL also loads.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/ai-infra.png" alt="GPU capacity planner for Llama 3.1 70B"/><br/><sub><b>AI Infrastructure.</b> KV-cache capacity, the batch-size vs throughput curve, and the cheapest GPU option for a target load.</sub></td>
@@ -153,7 +174,7 @@ The design follows a few principles:
   measured-derived, and estimates are labelled as estimates.
 
 See **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the full system design and
-**[DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md)** for the 20 architecture decision records behind it.
+**[DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md)** for the 24 architecture decision records behind it.
 
 ### Tech stack
 
@@ -163,7 +184,8 @@ See **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the full system design and
 | Backend | FastAPI, SQLAlchemy 2, PostgreSQL 17 (SQLite in development), WebSockets, multiprocessing workers |
 | Frontend | React 18, TypeScript, Vite, @xyflow/react (React Flow), Zustand, TanStack Query, Recharts |
 | AI | Anthropic Claude (tool calling, adaptive thinking), deterministic offline fallback |
-| Real execution | httpx, redis-py, psycopg, Docker, kubectl |
+| Real execution | httpx, redis-py, psycopg, aiokafka, Docker, kubectl, k6 export |
+| Observability | OpenTelemetry (OTLP), Prometheus, Grafana, Jaeger |
 | Delivery | Multi-stage Docker image, Docker Compose, Make, end-to-end smoke test |
 
 ## Getting started
@@ -205,6 +227,15 @@ A multi-stage image builds the web app and serves it from the API. The API conta
 its health through `/api/v1/health`. Set `ARCHSIM_SECRET_KEY` so that sign-ins survive container
 re-creation, and `ANTHROPIC_API_KEY` to enable the Claude assistant. Real execution is disabled
 in this stack unless you enable it deliberately.
+
+Add Prometheus, Grafana (with a provisioned dashboard) and Jaeger:
+
+```bash
+docker compose --profile observability up --build -d
+```
+
+Grafana runs on http://localhost:3000, Prometheus on :9090 and Jaeger on :16686. Export a run's
+traces to Jaeger with `POST /api/v1/simulations/{id}/traces/export`.
 
 To verify any running deployment end to end:
 
@@ -257,11 +288,12 @@ The CLI also provides `validate`, `replicate` (confidence intervals over several
 | `ARCHSIM_ALLOW_REAL_EXECUTION` | `1` locally, `0` in Compose | Server-wide switch for real execution |
 | `ARCHSIM_ALLOWED_IMAGES` | common images | Container image allow-list for the Docker and Kubernetes adapters |
 | `ARCHSIM_K8S_NAMESPACES` | `archsim` | Namespace allow-list for the Kubernetes adapter |
+| `ARCHSIM_OTLP_ENDPOINT` | — (`http://jaeger:4318` in Compose) | OpenTelemetry collector for trace export |
 
 ## Validation
 
 A simulator is only useful if it is right, so the tests check behaviour against known results, not
-just that code runs. `make test` runs 33 Python tests and the TypeScript typecheck.
+just that code runs. `make test` runs 52 Python tests and the TypeScript typecheck.
 
 | Check | Result |
 |---|---|
@@ -273,6 +305,11 @@ just that code runs. `make test` runs 33 Python tests and the TypeScript typeche
 | Parallel agents | Latency follows the critical path: about half of sequential |
 | Failure handling | The load balancer routes around a crashed backend; the system recovers; circuit breakers open; Kafka consumer lag is detected when consumers fall behind |
 | LLM serving | TTFT rises with prompt length; models are checked to fit in GPU memory |
+| Prefix caching / speculative decoding | 80% prefix hits cut TTFT by more than half; speculative decoding cuts TPOT by more than 20% |
+| Semantic cache | A 60% hit ratio removes 60% of model calls (±6%) |
+| Rate limiting | A 100 req/s token bucket admits 100 req/s (±10%) of a 300 req/s offered load |
+| Batch vs online inference | A scheduled batch job on the same GPU raises online latency by more than 1.5× and overruns its schedule |
+| Every component type | All 136 types validate, simulate and price in a minimal architecture; every accelerator serves its default model |
 | Reproducibility | The same seed gives identical results |
 | API end to end | Auth, versioning, worker runs, WebSocket progress, assistant → apply → compare, real-execution approval gate |
 | Security | Inline secrets rejected; container and Kubernetes isolation settings checked |
@@ -295,7 +332,7 @@ ArchSim AI is explicit about what its numbers mean:
 ## Project structure
 
 ```text
-engine/        Simulation engine: graph model, workloads, resources, 58 component plugins,
+engine/        Simulation engine: graph model, workloads, resources, 136 component plugins,
                agents, GPU inference, failures, metrics, economics, analysis, CLI
 adapters/      Real-execution adapters and the measure-then-simulate runner
 apps/api/      FastAPI backend: one package per domain module
@@ -312,7 +349,8 @@ docs/          Architecture, design decisions, subsystem guides
 | Document | Contents |
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | System context, containers, engine internals, run lifecycle, data model, security, deployment |
-| [Design decisions](docs/DESIGN_DECISIONS.md) | 20 architecture decision records: context, alternatives, trade-offs |
+| [Component catalogue](docs/COMPONENT_CATALOG.md) | All 136 component types, 20 accelerators and the model catalogue (generated) |
+| [Design decisions](docs/DESIGN_DECISIONS.md) | 24 architecture decision records: context, alternatives, trade-offs |
 | [Simulation engine](docs/simulation-engine.md) | Request lifecycle, contention, statistics, failures, GPU model |
 | [Component development](docs/component-development.md) | How to write a new component plugin |
 | [Hybrid execution](docs/hybrid-execution.md) | Adapters, settings and the measure-then-simulate workflow |

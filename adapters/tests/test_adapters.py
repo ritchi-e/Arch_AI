@@ -111,3 +111,11 @@ def test_kubernetes_rejects_disallowed(monkeypatch):
                                          "image": "nginx:1"}).deploy({}, {}))
     with pytest.raises(AdapterError, match="allow-list"):
         asyncio.run(create_adapter("x", {"kind": "kubernetes", "image": "evil/miner:latest"}).deploy({}, {}))
+
+
+def test_kafka_adapter_registered_and_guards_topics():
+    from adapters.base import available_adapters, create_adapter
+    assert "kafka" in available_adapters()
+    ad = create_adapter("k", {"kind": "kafka", "bootstrap_servers": "localhost:9092", "topic": "__consumer_offsets"})
+    with pytest.raises(AdapterError):
+        asyncio.run(ad.deploy({}, {}))

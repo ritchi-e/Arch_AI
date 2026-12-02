@@ -107,12 +107,15 @@ def test_websocket_progress(client):
             if msg["type"] in ("simulation.completed", "simulation.error"):
                 break
     assert "simulation.completed" in types
+    if "simulation.progress" in types:  # the socket may attach after a fast run has finished
+        assert {"component.metrics", "request.completed"} <= types
 
 
 def test_catalog_economics_challenges(client):
     h = auth(client)
     cat = client.get("/api/v1/components/catalog").json()
-    assert len(cat["components"]) > 50
+    assert len(cat["components"]) > 130
+    assert all(c["group"] for c in cat["components"])
     gpu = client.post("/api/v1/economics/gpu-estimate", json={"target_rps": 10}).json()
     assert gpu["capacity_plan"]["gpus_required"] > 0
     assert client.get("/api/v1/economics/hardware").json()
@@ -143,3 +146,25 @@ def test_real_execution_requires_approval(client):
     r = client.post("/api/v1/simulations", json={"architecture_id": a["id"], "execution_mode": "hybrid",
                                                  "approved_real_execution": True}, headers=h)
     assert r.status_code == 422 and "secret" in r.text
+
+
+def test_otlp_traces_and_prometheus_metrics(client):
+    h = auth(client)
+    p = client.post("/api/v1/projects", json={"name": "Otel", "template": "first_experiment"}, headers=h).json()
+    sim = client.post("/api/v1/simulations", json={"architecture_id": p["first_architecture_id"], "config": {
+        "duration_s": 20, "trace_sample_rate": 0.05, "workloads": [{"id": "w", "pattern": {"rps": 200}}]}},
+        headers=h).json()
+    for _ in range(200):
+        if client.get(f"/api/v1/simulations/{sim['id']}", headers=h).json()["status"] == "completed":
+            break
+        time.sleep(0.05)
+    otlp = client.get(f"/api/v1/simulations/{sim['id']}/traces/otlp", headers=h).json()
+    services = {a["value"]["stringValue"] for rs in otlp["resourceSpans"] for a in rs["resource"]["attributes"]
+                if a["key"] == "service.name"}
+    assert {"workload", "lb", "db"} <= services
+    spans = [s for rs in otlp["resourceSpans"] for ss in rs["scopeSpans"] for s in ss["spans"]]
+    ids = {s["spanId"] for s in spans}
+    assert all(s.get("parentSpanId") in ids for s in spans if "parentSpanId" in s), "every parent must exist"
+    assert all(len(s["traceId"]) == 32 and len(s["spanId"]) == 16 for s in spans)
+    m = client.get("/metrics").text
+    assert 'archsim_simulation_runs{status="completed"}' in m and "archsim_http_requests_total" in m

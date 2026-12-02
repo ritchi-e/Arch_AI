@@ -72,8 +72,11 @@ export function toGraph(nodes: ArchNode[], edges: ArchEdge[], base: Partial<Grap
   };
 }
 
-const LLM_LIKE = new Set(["llm", "multimodal_llm", "model_router", "inference_gateway", "gpu_server", "inference_server", "gpu_instance", "embedding_model", "reranker"]);
+// Matched on base_type, so variants (TPU slices, Trainium, GB200, ...) behave like their core model.
+const LLM_LIKE = new Set(["llm", "multimodal_llm", "model_router", "inference_gateway", "gpu_server", "embedding_model",
+  "reranker", "semantic_cache", "media_model"]);
 const AGENTS = new Set(["ai_agent", "agent_orchestrator"]);
+const kind = (t: ComponentType) => t.base_type || t.type;
 
 export function inferEdgeType(src: ComponentType, tgt: ComponentType): { type?: string; error?: string } {
   if (src.is_group && !tgt.is_group) return { type: "contains" };
@@ -81,10 +84,10 @@ export function inferEdgeType(src: ComponentType, tgt: ComponentType): { type?: 
   if (!src.request_path) return { error: `${src.label} is not on the request path.` };
   const accepts = (t: string) => tgt.incoming === null || tgt.incoming.includes(t);
   let type = tgt.default_incoming_edge;
-  if (src.type === "kafka" || src.type === "rabbitmq") type = "message_consume";
-  else if (AGENTS.has(src.type)) {
-    if (LLM_LIKE.has(tgt.type) && accepts("inference")) type = "inference";
-    else if (AGENTS.has(tgt.type)) type = "agent_handoff";
+  if (kind(src) === "kafka" || kind(src) === "rabbitmq") type = "message_consume";
+  else if (AGENTS.has(kind(src))) {
+    if (LLM_LIKE.has(kind(tgt)) && accepts("inference")) type = "inference";
+    else if (AGENTS.has(kind(tgt))) type = "agent_handoff";
     else if (accepts("tool_call")) type = "tool_call";
   } else if (!accepts(type)) {
     type = (tgt.incoming ?? ["http"])[0];

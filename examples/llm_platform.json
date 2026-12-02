@@ -1,0 +1,310 @@
+{
+  "name": "Enterprise LLM platform",
+  "description": "WAF, rate limiting, PII redaction, semantic cache and a router that keeps short prompts on self-hosted gpt-oss and sends long ones to a frontier API; usage streams to model monitoring.",
+  "nodes": [
+    {
+      "id": "apps",
+      "type": "client",
+      "name": "Product traffic",
+      "config": {
+        "rps": 60,
+        "ai_requests": true
+      },
+      "position": {
+        "x": 60,
+        "y": 60
+      }
+    },
+    {
+      "id": "waf",
+      "type": "waf",
+      "name": "WAF",
+      "config": {},
+      "position": {
+        "x": 310,
+        "y": 60
+      }
+    },
+    {
+      "id": "gw",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "config": {},
+      "position": {
+        "x": 560,
+        "y": 60
+      }
+    },
+    {
+      "id": "rl",
+      "type": "rate_limiter",
+      "name": "Tenant rate limiter",
+      "config": {
+        "rate_per_s": 120,
+        "burst": 60
+      },
+      "position": {
+        "x": 810,
+        "y": 60
+      }
+    },
+    {
+      "id": "svc",
+      "type": "app_server",
+      "name": "LLM Gateway Service",
+      "config": {
+        "replicas": 3,
+        "blocking_io": false,
+        "workers_per_replica": 1000,
+        "service_time_ms": {
+          "type": "lognormal",
+          "mean": 3,
+          "cv": 0.4
+        }
+      },
+      "position": {
+        "x": 1060,
+        "y": 60
+      }
+    },
+    {
+      "id": "pii",
+      "type": "pii_redaction",
+      "name": "PII Redaction",
+      "config": {
+        "replicas": 2
+      },
+      "position": {
+        "x": 1310,
+        "y": 60
+      }
+    },
+    {
+      "id": "cache",
+      "type": "semantic_cache",
+      "name": "Semantic Cache",
+      "config": {
+        "hit_ratio": 0.25
+      },
+      "position": {
+        "x": 1310,
+        "y": 180
+      }
+    },
+    {
+      "id": "router",
+      "type": "model_router",
+      "name": "Model Router",
+      "config": {},
+      "position": {
+        "x": 1560,
+        "y": 60
+      }
+    },
+    {
+      "id": "oss",
+      "type": "llm",
+      "name": "gpt-oss-120b (self-hosted)",
+      "config": {
+        "model": "gpt-oss-120b"
+      },
+      "position": {
+        "x": 1810,
+        "y": 60
+      }
+    },
+    {
+      "id": "gpus",
+      "type": "gpu_server",
+      "name": "H100 pool",
+      "config": {
+        "gpu_model": "H100-SXM",
+        "gpu_count": 4,
+        "model": "gpt-oss-120b",
+        "tensor_parallel": 1,
+        "precision": "int4",
+        "prefix_cache_hit_ratio": 0.4
+      },
+      "position": {
+        "x": 2060,
+        "y": 60
+      }
+    },
+    {
+      "id": "frontier",
+      "type": "llm",
+      "name": "Frontier API",
+      "config": {
+        "model": "hosted-frontier"
+      },
+      "position": {
+        "x": 1810,
+        "y": 180
+      }
+    },
+    {
+      "id": "guard",
+      "type": "guardrail_service",
+      "name": "Output guardrails",
+      "config": {
+        "replicas": 2
+      },
+      "position": {
+        "x": 1310,
+        "y": 300
+      }
+    },
+    {
+      "id": "events",
+      "type": "kafka",
+      "name": "Usage events",
+      "config": {},
+      "position": {
+        "x": 1310,
+        "y": 420
+      }
+    },
+    {
+      "id": "monitor",
+      "type": "model_monitoring",
+      "name": "Model monitoring",
+      "config": {},
+      "position": {
+        "x": 1560,
+        "y": 180
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "apps--waf",
+      "source": "apps",
+      "target": "waf",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "waf--gw",
+      "source": "waf",
+      "target": "gw",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "gw--rl",
+      "source": "gw",
+      "target": "rl",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "rl--svc",
+      "source": "rl",
+      "target": "svc",
+      "type": "http",
+      "config": {}
+    },
+    {
+      "id": "svc--pii",
+      "source": "svc",
+      "target": "pii",
+      "type": "http",
+      "config": {
+        "order": 0
+      }
+    },
+    {
+      "id": "svc--cache",
+      "source": "svc",
+      "target": "cache",
+      "type": "inference",
+      "config": {
+        "order": 1,
+        "timeout_ms": 60000
+      }
+    },
+    {
+      "id": "svc--guard",
+      "source": "svc",
+      "target": "guard",
+      "type": "http",
+      "config": {
+        "order": 2
+      }
+    },
+    {
+      "id": "svc--events",
+      "source": "svc",
+      "target": "events",
+      "type": "message_publish",
+      "config": {
+        "order": 3
+      }
+    },
+    {
+      "id": "cache--router",
+      "source": "cache",
+      "target": "router",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "router--oss",
+      "source": "router",
+      "target": "oss",
+      "type": "inference",
+      "config": {
+        "condition": "input_tokens<4000"
+      }
+    },
+    {
+      "id": "router--frontier",
+      "source": "router",
+      "target": "frontier",
+      "type": "inference",
+      "config": {
+        "condition": "input_tokens>=4000"
+      }
+    },
+    {
+      "id": "oss--gpus",
+      "source": "oss",
+      "target": "gpus",
+      "type": "inference",
+      "config": {}
+    },
+    {
+      "id": "events--monitor",
+      "source": "events",
+      "target": "monitor",
+      "type": "message_consume",
+      "config": {}
+    }
+  ],
+  "simulation": {
+    "duration_s": 180,
+    "workloads": [
+      {
+        "id": "llm",
+        "entry_node": "apps",
+        "pattern": {
+          "type": "ramp",
+          "rps": 20,
+          "peak_rps": 140
+        },
+        "ai": {
+          "input_tokens": {
+            "type": "lognormal",
+            "mean": 2500,
+            "cv": 0.8
+          },
+          "output_tokens": {
+            "type": "lognormal",
+            "mean": 350,
+            "cv": 0.5
+          }
+        }
+      }
+    ]
+  }
+}
