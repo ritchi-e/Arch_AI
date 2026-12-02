@@ -1,6 +1,13 @@
 .git
 .venv
-node_modules
+**/node_modules
 apps/web/dist
+**/__pycache__
+*.pyc
+*.egg-info
+.pytest_cache
 *.db
+*.db-*
 .archsim_secret
+.claude
+docs/images

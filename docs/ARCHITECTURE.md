@@ -463,8 +463,12 @@ and reports means with Student-t 95% confidence intervals.
 | Mode | Command | Notes |
 |---|---|---|
 | Local development | `make api` and `make web` | SQLite, hot reload, Vite dev server proxying `/api` and `/ws` |
-| Containers | `docker compose up --build` | PostgreSQL 17, Redis 7, API serving the built SPA on port 8000 |
+| Containers | `docker compose up --build` | One multi-stage image (Node build → Python runtime, non-root user, health check) serving the API and the SPA on port 8000, plus PostgreSQL 17 (JSONB) and Redis 7. Real execution is off by default. |
 | Headless | `python -m engine.cli …` or `from engine.core.simulator import simulate` | No API, UI or database |
+
+`scripts/smoke_test.py <base-url>` checks any deployment end to end: health, the bundled UI, registration,
+the catalogue, a worker-run simulation followed over WebSocket, persisted results and metrics,
+recommendations, economics, the assistant, challenges and the Markdown report.
 
 Configuration is read from environment variables (`DATABASE_URL`, `ARCHSIM_SECRET_KEY`,
 `ARCHSIM_WORKER_MODE`, `ARCHSIM_MAX_CONCURRENT_RUNS`, `ARCHSIM_ALLOW_REAL_EXECUTION`,

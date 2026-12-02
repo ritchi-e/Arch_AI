@@ -164,7 +164,7 @@ See **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the full system design and
 | Frontend | React 18, TypeScript, Vite, @xyflow/react (React Flow), Zustand, TanStack Query, Recharts |
 | AI | Anthropic Claude (tool calling, adaptive thinking), deterministic offline fallback |
 | Real execution | httpx, redis-py, psycopg, Docker, kubectl |
-| Delivery | Docker Compose, Make |
+| Delivery | Multi-stage Docker image, Docker Compose, Make, end-to-end smoke test |
 
 ## Getting started
 
@@ -198,9 +198,22 @@ Open http://localhost:5173, create an account, and start from a template such as
 ### Run with Docker Compose
 
 ```bash
-docker compose --profile build build web
-docker compose up --build    # API + built UI on http://localhost:8000, PostgreSQL, Redis
+docker compose up --build -d   # API + built UI on http://localhost:8000, PostgreSQL 17, Redis 7
 ```
+
+A multi-stage image builds the web app and serves it from the API. The API container reports
+its health through `/api/v1/health`. Set `ARCHSIM_SECRET_KEY` so that sign-ins survive container
+re-creation, and `ANTHROPIC_API_KEY` to enable the Claude assistant. Real execution is disabled
+in this stack unless you enable it deliberately.
+
+To verify any running deployment end to end:
+
+```bash
+.venv/bin/python scripts/smoke_test.py http://localhost:8000
+```
+
+The smoke test registers a throwaway account, runs a simulation in a worker, follows its WebSocket
+stream, and checks results, recommendations, economics, the assistant, challenges and the bundled UI.
 
 ### Use the engine on its own
 
@@ -311,4 +324,7 @@ docs/          Architecture, design decisions, subsystem guides
 make test        # pytest (engine, API, adapters) + TypeScript typecheck
 make examples    # regenerate examples/ and schemas/ from the templates and models
 make demo        # run the first experiment from the CLI
+make up          # build and start the Docker Compose stack
+make smoke       # end-to-end smoke test against http://localhost:8000
+make down        # stop the stack (data is kept in the pgdata volume)
 ```

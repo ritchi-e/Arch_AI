@@ -21,4 +21,13 @@ examples:         ## export templates to examples/ and JSON Schemas to schemas/
 demo:             ## CLI: run the first experiment without API or UI
 	$(PY) -m engine.cli run examples/first_experiment.json --duration 60
 
-.PHONY: setup api web test examples demo
+up:               ## build and start the Docker Compose stack on :8000
+	docker compose up --build -d
+
+down:             ## stop the Docker Compose stack (keeps the database volume)
+	docker compose down
+
+smoke:            ## end-to-end smoke test against a running deployment (URL=...)
+	$(PY) scripts/smoke_test.py $(or $(URL),http://localhost:8000)
+
+.PHONY: setup api web test examples demo up down smoke
