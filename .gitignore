@@ -4,13 +4,29 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+.coverage
+htmlcov/
 node_modules/
 dist/
+*.tsbuildinfo
 *.db
+*.db-*
 *.sqlite
+*.log
+
+# Secrets / local env — never commit
 .env
-.DS_Store
-apps/web/.vite/
+.env.*
+!.env.example
 .archsim_secret
+*.pem
+*.key
+
+# Local tooling / OS
+.DS_Store
+.claude/
+.idea/
+.vscode/
+apps/web/.vite/
 apps/api/tests/test_api.db*
 archsim.db*
