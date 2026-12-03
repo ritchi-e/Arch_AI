@@ -1,10 +1,10 @@
 """Command-line interface: run simulations from scripts without the API or UI.
 
-    archsim validate examples/first_experiment.json
-    archsim run examples/first_experiment.json --rps 800 --duration 60 --out result.json
-    archsim replicate examples/first_experiment.json -n 5
-    archsim cost examples/gpu_serving.json --result result.json
-    archsim analyse examples/first_experiment.json --result result.json
+    archo validate examples/first_experiment.json
+    archo run examples/first_experiment.json --rps 800 --duration 60 --out result.json
+    archo replicate examples/first_experiment.json -n 5
+    archo cost examples/gpu_serving.json --result result.json
+    archo analyse examples/first_experiment.json --result result.json
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _print_summary(res: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="archsim")
+    p = argparse.ArgumentParser(prog="archo")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("validate", "run", "replicate", "cost", "analyse"):
         sp = sub.add_parser(name)

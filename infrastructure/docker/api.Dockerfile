@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# ArchSim AI: one image containing the API and the built web application.
+# Archo: one image containing the API and the built web application.
 
 # --- Stage 1: build the React SPA -------------------------------------------
 FROM node:22-slim AS web
@@ -28,8 +28,8 @@ COPY data data
 COPY challenges challenges
 COPY --from=web /web/dist apps/web/dist
 
-RUN useradd --create-home --uid 10001 archsim && chown -R archsim /app
-USER archsim
+RUN useradd --create-home --uid 10001 archo && chown -R archo /app
+USER archo
 
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \

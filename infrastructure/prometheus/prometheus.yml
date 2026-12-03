@@ -1,8 +1,8 @@
-# Scrapes ArchSim AI platform metrics (runs, workers, API traffic) from the API.
+# Scrapes Archo platform metrics (runs, workers, API traffic) from the API.
 global:
   scrape_interval: 10s
 scrape_configs:
-  - job_name: archsim-api
+  - job_name: archo-api
     metrics_path: /metrics
     static_configs:
       - targets: ["api:8000"]

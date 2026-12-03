@@ -1,4 +1,4 @@
-# ArchSim AI: API (serving the built web app) + PostgreSQL + Redis.
+# Archo: API (serving the built web app) + PostgreSQL + Redis.
 #
 #   docker compose up --build        ->  http://localhost:8000
 #
@@ -8,26 +8,26 @@
 #   Grafana http://localhost:3000 · Prometheus http://localhost:9090 · Jaeger http://localhost:16686
 #
 # Optional environment (shell or .env file):
-#   ARCHSIM_SECRET_KEY   token signing key; generated inside the container if unset
+#   ARCHO_SECRET_KEY   token signing key; generated inside the container if unset
 #   ANTHROPIC_API_KEY    enables the Claude-powered assistant
-#   ARCHSIM_PORT         host port for the app (default 8000)
+#   ARCHO_PORT         host port for the app (default 8000)
 
 services:
   api:
     build:
       context: .
       dockerfile: infrastructure/docker/api.Dockerfile
-    image: archsim-api
+    image: archo-api
     environment:
-      DATABASE_URL: postgresql+psycopg://archsim:archsim@postgres:5432/archsim
+      DATABASE_URL: postgresql+psycopg://archo:archo@postgres:5432/archo
       REDIS_URL: redis://redis:6379/0
-      ARCHSIM_SECRET_KEY: ${ARCHSIM_SECRET_KEY:-}
-      ARCHSIM_WORKER_MODE: process
-      ARCHSIM_MAX_CONCURRENT_RUNS: "4"
-      ARCHSIM_ALLOW_REAL_EXECUTION: "0"   # enable deliberately; real adapters call real software
+      ARCHO_SECRET_KEY: ${ARCHO_SECRET_KEY:-}
+      ARCHO_WORKER_MODE: process
+      ARCHO_MAX_CONCURRENT_RUNS: "4"
+      ARCHO_ALLOW_REAL_EXECUTION: "0"   # enable deliberately; real adapters call real software
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      ARCHSIM_OTLP_ENDPOINT: ${ARCHSIM_OTLP_ENDPOINT:-http://jaeger:4318}   # trace export target (observability profile)
-    ports: ["${ARCHSIM_PORT:-8000}:8000"]
+      ARCHO_OTLP_ENDPOINT: ${ARCHO_OTLP_ENDPOINT:-http://jaeger:4318}   # trace export target (observability profile)
+    ports: ["${ARCHO_PORT:-8000}:8000"]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
@@ -35,11 +35,11 @@ services:
 
   postgres:
     image: postgres:17
-    environment: { POSTGRES_USER: archsim, POSTGRES_PASSWORD: archsim, POSTGRES_DB: archsim }
+    environment: { POSTGRES_USER: archo, POSTGRES_PASSWORD: archo, POSTGRES_DB: archo }
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infrastructure/postgres:/docker-entrypoint-initdb.d:ro
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U archsim"], interval: 3s, retries: 20 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U archo"], interval: 3s, retries: 20 }
     restart: unless-stopped
 
   redis:
@@ -61,7 +61,7 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/archsim-platform.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/archo-platform.json
     volumes:
       - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro

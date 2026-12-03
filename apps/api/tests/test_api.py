@@ -2,8 +2,8 @@ import os
 import time
 
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(os.path.dirname(__file__), "test_api.db")
-os.environ["ARCHSIM_WORKER_MODE"] = "thread"
-os.environ["ARCHSIM_ASSISTANT_OFFLINE"] = "1"
+os.environ["ARCHO_WORKER_MODE"] = "thread"
+os.environ["ARCHO_ASSISTANT_OFFLINE"] = "1"
 if os.path.exists(os.environ["DATABASE_URL"][10:]):
     os.remove(os.environ["DATABASE_URL"][10:])
 
@@ -167,4 +167,4 @@ def test_otlp_traces_and_prometheus_metrics(client):
     assert all(s.get("parentSpanId") in ids for s in spans if "parentSpanId" in s), "every parent must exist"
     assert all(len(s["traceId"]) == 32 and len(s["spanId"]) == 16 for s in spans)
     m = client.get("/metrics").text
-    assert 'archsim_simulation_runs{status="completed"}' in m and "archsim_http_requests_total" in m
+    assert 'archo_simulation_runs{status="completed"}' in m and "archo_http_requests_total" in m

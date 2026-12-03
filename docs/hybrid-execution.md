@@ -19,7 +19,7 @@ counted twice.
 | `redis` | `host`, `port`, `password_env`, `value_bytes` |
 | `postgres` | `dsn` (or `dsn_env`), `read_query`, `write_query` |
 | `docker` | `image` (allow-listed), `container_port`, `cpus`, `memory`, `path` |
-| `kubernetes` | `image` (allow-listed) or `existing_service`, `namespace` (allow-listed via `ARCHSIM_K8S_NAMESPACES`, default `archsim`), `container_port`, `cpu`, `memory`, `replicas`, `path`. Pods run non-root with a read-only root fs, no service-account token and all capabilities dropped; everything created is deleted on shutdown |
+| `kubernetes` | `image` (allow-listed) or `existing_service`, `namespace` (allow-listed via `ARCHO_K8S_NAMESPACES`, default `archo`), `container_port`, `cpu`, `memory`, `replicas`, `path`. Pods run non-root with a read-only root fs, no service-account token and all capabilities dropped; everything created is deleted on shutdown |
 | `ray` | `base_url`, `route`, `method`, `payload`, `health_path`, `dashboard_url`, `api_key_env`. Measures an existing Ray Serve deployment; never submits code |
 | `kafka` | `bootstrap_servers`, `topic` (dedicated test topic; internal topics refused), `message_bytes`, `mode` (`produce` / `roundtrip`), `acks`, `sasl_mechanism`, `sasl_username_env`, `sasl_password_env`. Needs `aiokafka` |
 | `langgraph` | `url`, `assistant_id`, `input`, `api_key_env` |

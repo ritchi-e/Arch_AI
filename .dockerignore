@@ -8,6 +8,6 @@ apps/web/dist
 .pytest_cache
 *.db
 *.db-*
-.archsim_secret
+.archo_secret
 .claude
 docs/images

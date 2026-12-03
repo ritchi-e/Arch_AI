@@ -1,6 +1,6 @@
 # Component catalogue
 
-ArchSim AI ships **136 component types** in 5 categories. Every type is a plugin with a typed, versioned configuration schema (rendered as a form in the Studio), allowed connection types, a simulation behaviour, failure characteristics and economics. Variants reuse a core behaviour model with defaults tuned to the product; the *Behaves as* column names that model.
+Archo ships **136 component types** in 5 categories. Every type is a plugin with a typed, versioned configuration schema (rendered as a form in the Studio), allowed connection types, a simulation behaviour, failure characteristics and economics. Variants reuse a core behaviour model with defaults tuned to the product; the *Behaves as* column names that model.
 
 > Defaults are planning reference points, not vendor benchmarks. Tune them, or replace them with measurements from the real-execution adapters.
 

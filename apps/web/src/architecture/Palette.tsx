@@ -59,7 +59,7 @@ export default function Palette({ onAdd }: { onAdd: (type: string) => void }) {
                         draggable
                         title={c.description}
                         onDragStart={(e) => {
-                          e.dataTransfer.setData("application/archsim", c.type);
+                          e.dataTransfer.setData("application/archo", c.type);
                           e.dataTransfer.effectAllowed = "move";
                         }}
                         onDoubleClick={() => onAdd(c.type)}

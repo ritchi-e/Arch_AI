@@ -58,7 +58,7 @@ class RedisAdapter(ExecutionAdapter):
             return await asyncio.wait_for(_read(self.reader), self.timeout_s)
 
     async def execute(self, request: dict[str, Any], context: dict[str, Any]) -> Measurement:
-        key = f"{self.settings.get('key_prefix', 'archsim:')}{request.get('key', request.get('id', 0)) % 1000}"
+        key = f"{self.settings.get('key_prefix', 'archo:')}{request.get('key', request.get('id', 0)) % 1000}"
         t0 = time.perf_counter()
         try:
             if request.get("op") == "write":

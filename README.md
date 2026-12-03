@@ -1,6 +1,6 @@
 <div align="center">
 
-# ArchSim AI
+# Archo
 
 **A system design and infrastructure simulator for the AI era.**
 
@@ -28,7 +28,7 @@ ask an AI engineer why it behaved the way it did.
 
 ## Overview
 
-System design is usually learned from diagrams that never run. ArchSim AI makes them run. Every
+System design is usually learned from diagrams that never run. Archo makes them run. Every
 design choice (a cache, a replica count, a retry policy, a GPU type, a tensor-parallel degree, a
 cooling system) has consequences you can **observe**, **measure** and **explain**:
 
@@ -200,7 +200,7 @@ See **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the full system design and
 ### Run locally
 
 ```bash
-cd archsim
+cd archo
 make setup     # Python virtualenv + web dependencies
 ```
 
@@ -224,7 +224,7 @@ docker compose up --build -d   # API + built UI on http://localhost:8000, Postgr
 ```
 
 A multi-stage image builds the web app and serves it from the API. The API container reports
-its health through `/api/v1/health`. Set `ARCHSIM_SECRET_KEY` so that sign-ins survive container
+its health through `/api/v1/health`. Set `ARCHO_SECRET_KEY` so that sign-ins survive container
 re-creation, and `ANTHROPIC_API_KEY` to enable the Claude assistant. Real execution is disabled
 in this stack unless you enable it deliberately.
 
@@ -280,15 +280,15 @@ The CLI also provides `validate`, `replicate` (confidence intervals over several
 | Variable | Default | Purpose |
 |---|---|---|
 | `DATABASE_URL` | SQLite file | SQLAlchemy URL, e.g. `postgresql+psycopg://…` |
-| `ARCHSIM_SECRET_KEY` | generated, stored in `.archsim_secret` | Token signing key |
-| `ARCHSIM_MAX_CONCURRENT_RUNS` | `4` | Simulation worker concurrency |
-| `ARCHSIM_WORKER_MODE` | `process` | `process`, or `thread` for tests |
+| `ARCHO_SECRET_KEY` | generated, stored in `.archo_secret` | Token signing key |
+| `ARCHO_MAX_CONCURRENT_RUNS` | `4` | Simulation worker concurrency |
+| `ARCHO_WORKER_MODE` | `process` | `process`, or `thread` for tests |
 | `ANTHROPIC_API_KEY` | — | Enables the Claude assistant |
-| `ARCHSIM_ASSISTANT_MODEL` | `claude-opus-5-5` | Assistant model |
-| `ARCHSIM_ALLOW_REAL_EXECUTION` | `1` locally, `0` in Compose | Server-wide switch for real execution |
-| `ARCHSIM_ALLOWED_IMAGES` | common images | Container image allow-list for the Docker and Kubernetes adapters |
-| `ARCHSIM_K8S_NAMESPACES` | `archsim` | Namespace allow-list for the Kubernetes adapter |
-| `ARCHSIM_OTLP_ENDPOINT` | — (`http://jaeger:4318` in Compose) | OpenTelemetry collector for trace export |
+| `ARCHO_ASSISTANT_MODEL` | `claude-opus-5-5` | Assistant model |
+| `ARCHO_ALLOW_REAL_EXECUTION` | `1` locally, `0` in Compose | Server-wide switch for real execution |
+| `ARCHO_ALLOWED_IMAGES` | common images | Container image allow-list for the Docker and Kubernetes adapters |
+| `ARCHO_K8S_NAMESPACES` | `archo` | Namespace allow-list for the Kubernetes adapter |
+| `ARCHO_OTLP_ENDPOINT` | — (`http://jaeger:4318` in Compose) | OpenTelemetry collector for trace export |
 
 ## Validation
 
@@ -319,7 +319,7 @@ laptop.
 
 ## Limitations
 
-ArchSim AI is explicit about what its numbers mean:
+Archo is explicit about what its numbers mean:
 
 - **The GPU model is analytical.** It captures the right behaviour (batching, KV pressure, prefill vs
   decode), but absolute numbers are uncalibrated until its efficiency factors are fitted to real

@@ -4,11 +4,11 @@ dedicated namespace, port-forwards it to 127.0.0.1 and measures HTTP latency.
 It can also target an EXISTING Service (``existing_service``) without creating anything.
 
 Isolation and safety:
-* image allow-list shared with the Docker adapter (``ARCHSIM_ALLOWED_IMAGES``);
-* namespace allow-list (``ARCHSIM_K8S_NAMESPACES``, default ``archsim``); never ``kube-system``;
+* image allow-list shared with the Docker adapter (``ARCHO_ALLOWED_IMAGES``);
+* namespace allow-list (``ARCHO_K8S_NAMESPACES``, default ``archo``); never ``kube-system``;
 * CPU/memory requests and limits, runAsNonRoot, read-only root fs, no privilege escalation,
   all capabilities dropped, no service-account token mounted;
-* everything created is labelled ``archsim=1`` and deleted on shutdown;
+* everything created is labelled ``archo=1`` and deleted on shutdown;
 * the kube context comes from the environment (``KUBECONFIG``), never from architecture JSON.
 """
 from __future__ import annotations
@@ -30,18 +30,18 @@ FORBIDDEN_NAMESPACES = {"kube-system", "kube-public", "kube-node-lease", "defaul
 
 
 def namespace_allowed(ns: str) -> bool:
-    allowed = {p.strip() for p in os.environ.get("ARCHSIM_K8S_NAMESPACES", "archsim").split(",") if p.strip()}
+    allowed = {p.strip() for p in os.environ.get("ARCHO_K8S_NAMESPACES", "archo").split(",") if p.strip()}
     return ns in allowed and ns not in FORBIDDEN_NAMESPACES
 
 
 def k8s_name(component_id: str) -> str:
-    base = re.sub(r"[^a-z0-9-]", "-", f"archsim-{component_id}".lower()).strip("-")
+    base = re.sub(r"[^a-z0-9-]", "-", f"archo-{component_id}".lower()).strip("-")
     return f"{base[:45]}-{int(time.time()) % 100000}"
 
 
 def build_manifests(name: str, namespace: str, settings: dict[str, Any]) -> list[dict[str, Any]]:
     port = int(settings.get("container_port", 8080))
-    labels = {"app": name, "archsim": "1"}
+    labels = {"app": name, "archo": "1"}
     container = {
         "name": "app",
         "image": settings["image"],
@@ -100,9 +100,9 @@ class KubernetesAdapter(ExecutionAdapter):
     async def deploy(self, component: dict[str, Any], config: dict[str, Any]) -> None:
         await super().deploy(component, config)
         s = self.settings
-        self.namespace = s.get("namespace", "archsim")
+        self.namespace = s.get("namespace", "archo")
         if not namespace_allowed(self.namespace):
-            raise AdapterError(f"namespace {self.namespace!r} is not allowed (ARCHSIM_K8S_NAMESPACES)")
+            raise AdapterError(f"namespace {self.namespace!r} is not allowed (ARCHO_K8S_NAMESPACES)")
         self.created = False
         self.pf: asyncio.subprocess.Process | None = None
         if s.get("existing_service"):
@@ -110,7 +110,7 @@ class KubernetesAdapter(ExecutionAdapter):
             port = int(s.get("service_port", 80))
         else:
             if not image_allowed(s["image"]):
-                raise AdapterError(f"image {s['image']!r} is not in the allow-list (ARCHSIM_ALLOWED_IMAGES)")
+                raise AdapterError(f"image {s['image']!r} is not in the allow-list (ARCHO_ALLOWED_IMAGES)")
             self.name = k8s_name(self.component_id)
             manifest = {"apiVersion": "v1", "kind": "List", "items": build_manifests(self.name, self.namespace, s)}
             await _kubectl("apply", "-f", "-", stdin=json.dumps(manifest))

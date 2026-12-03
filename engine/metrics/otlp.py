@@ -8,7 +8,7 @@ backend draws the architecture as a service graph; virtual time is anchored at
 
 Span parentage is reconstructed from time containment: a span's parent is the
 innermost span of the same request that fully encloses it. Every span carries
-``archsim.provenance`` so simulated spans are never mistaken for production telemetry.
+``archo.provenance`` so simulated spans are never mistaken for production telemetry.
 """
 from __future__ import annotations
 
@@ -63,9 +63,9 @@ def to_otlp(result: dict[str, Any], run_id: str = "", epoch_s: float = 0.0,
         by_service.setdefault("workload", []).append({
             "traceId": tid, "spanId": root_id, "name": f"request {tr.get('workload', '')}".strip(),
             "kind": SPAN_KIND_SERVER, "startTimeUnixNano": ns(start), "endTimeUnixNano": ns(end),
-            "attributes": [_attr("archsim.correlation_id", tr["correlation_id"]), _attr("archsim.op", tr.get("op", "")),
-                           _attr("archsim.retries", int(tr.get("retries", 0))),
-                           _attr("archsim.provenance", "simulated")],
+            "attributes": [_attr("archo.correlation_id", tr["correlation_id"]), _attr("archo.op", tr.get("op", "")),
+                           _attr("archo.retries", int(tr.get("retries", 0))),
+                           _attr("archo.provenance", "simulated")],
             "status": {"code": STATUS_ERROR if failed else STATUS_OK,
                        **({"message": tr["status"]} if failed else {})},
         })
@@ -85,15 +85,15 @@ def to_otlp(result: dict[str, Any], run_id: str = "", epoch_s: float = 0.0,
             by_service.setdefault(comp, []).append({
                 "traceId": tid, "spanId": ids[i], "parentSpanId": parent, "name": comp, "kind": SPAN_KIND_SERVER,
                 "startTimeUnixNano": ns(s["start_ms"]), "endTimeUnixNano": ns(s["end_ms"]),
-                "attributes": [_attr("archsim.component", comp), _attr("archsim.component_type", types.get(comp, "")),
-                               _attr("archsim.queue_ms", float(s.get("queue_ms", 0.0))),
-                               _attr("archsim.provenance", "simulated")],
+                "attributes": [_attr("archo.component", comp), _attr("archo.component_type", types.get(comp, "")),
+                               _attr("archo.queue_ms", float(s.get("queue_ms", 0.0))),
+                               _attr("archo.provenance", "simulated")],
                 "status": {"code": STATUS_ERROR if err else STATUS_OK,
                            **({"message": s.get("detail", "")} if err else {})},
             })
 
     return {"resourceSpans": [{
-        "resource": {"attributes": [_attr("service.name", svc), _attr("service.namespace", "archsim"),
-                                    _attr("archsim.run_id", run_id)]},
-        "scopeSpans": [{"scope": {"name": "archsim.engine"}, "spans": spans}],
+        "resource": {"attributes": [_attr("service.name", svc), _attr("service.namespace", "archo"),
+                                    _attr("archo.run_id", run_id)]},
+        "scopeSpans": [{"scope": {"name": "archo.engine"}, "spans": spans}],
     } for svc, spans in by_service.items()]}

@@ -3,7 +3,7 @@ HTTP latency against it.
 
 Isolation: --cpus/--memory/--pids-limit, read-only root fs, all capabilities dropped,
 no-new-privileges, port published on 127.0.0.1 only, and an image allow-list
-(``ARCHSIM_ALLOWED_IMAGES``, comma-separated prefixes).
+(``ARCHO_ALLOWED_IMAGES``, comma-separated prefixes).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ DEFAULT_ALLOWED = "nginx:,redis:,postgres:,hashicorp/http-echo,ealen/echo-server
 
 
 def image_allowed(image: str) -> bool:
-    allowed = [p.strip() for p in os.environ.get("ARCHSIM_ALLOWED_IMAGES", DEFAULT_ALLOWED).split(",") if p.strip()]
+    allowed = [p.strip() for p in os.environ.get("ARCHO_ALLOWED_IMAGES", DEFAULT_ALLOWED).split(",") if p.strip()]
     return any(image.startswith(p) for p in allowed)
 
 
@@ -33,7 +33,7 @@ def build_run_command(name: str, image: str, settings: dict[str, Any]) -> list[s
     cmd = ["docker", "run", "-d", "--rm", "--name", name, "--cpus", cpus, "--memory", mem,
            "--pids-limit", str(settings.get("pids_limit", 256)), "--cap-drop", "ALL",
            "--security-opt", "no-new-privileges", "-p", f"127.0.0.1:{host_port or ''}:{port}".replace("::", ":"),
-           "--label", "archsim=1"]
+           "--label", "archo=1"]
     if settings.get("read_only", True):
         cmd += ["--read-only", "--tmpfs", "/tmp", "--tmpfs", "/var/cache/nginx", "--tmpfs", "/var/run"]
     for k, v in (settings.get("env") or {}).items():
@@ -60,8 +60,8 @@ class DockerAdapter(ExecutionAdapter):
         await super().deploy(component, config)
         image = self.settings["image"]
         if not image_allowed(image):
-            raise AdapterError(f"image {image!r} is not in the allow-list (ARCHSIM_ALLOWED_IMAGES)")
-        self.name = f"archsim-{self.component_id}-{int(time.time())}"[:60]
+            raise AdapterError(f"image {image!r} is not in the allow-list (ARCHO_ALLOWED_IMAGES)")
+        self.name = f"archo-{self.component_id}-{int(time.time())}"[:60]
         await _run(*build_run_command(self.name, image, self.settings))
         port_line = await _run("docker", "port", self.name, str(int(self.settings.get("container_port", 80))))
         host_port = port_line.splitlines()[0].rsplit(":", 1)[1]

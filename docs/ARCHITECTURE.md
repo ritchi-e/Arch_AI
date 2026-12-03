@@ -1,6 +1,6 @@
-# ArchSim AI — System Architecture
+# Archo — System Architecture
 
-This document describes how ArchSim AI is built: its parts, how they depend on each other, how data
+This document describes how Archo is built: its parts, how they depend on each other, how data
 moves through them, and why the boundaries sit where they do. The reasoning behind each significant
 choice is recorded separately in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
 
@@ -31,7 +31,7 @@ choice is recorded separately in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
 
 ## 1. Purpose and scope
 
-ArchSim AI is a system design and infrastructure simulator. A user draws an architecture, from
+Archo is a system design and infrastructure simulator. A user draws an architecture, from
 clients and load balancers to agent workflows, GPU inference clusters and data-centre power. The user
 then drives it with a workload, injects failures and reads back the latency, throughput, saturation,
 cost, energy and carbon that the design implies.
@@ -68,7 +68,7 @@ The system has four jobs:
 ```mermaid
 flowchart LR
     user([Engineer / learner])
-    subgraph ArchSim AI
+    subgraph Archo
         web[Web application]
         api[Backend API]
     end
@@ -133,7 +133,7 @@ flowchart TB
 ## 5. Repository layout
 
 ```text
-archsim/
+archo/
 ├── engine/                  Simulation engine (pure Python, no web dependencies)
 │   ├── graph/               Canonical model, validator, graph traversal
 │   ├── workloads/           Distributions and traffic generators
@@ -309,7 +309,7 @@ sequenceDiagram
     API->>M: submit(run)
     API-->>UI: 202 Accepted {id}
     UI->>API: open WS /ws/simulations/{id}
-    M->>W: spawn (respecting ARCHSIM_MAX_CONCURRENT_RUNS)
+    M->>W: spawn (respecting ARCHO_MAX_CONCURRENT_RUNS)
     loop each metrics window (≤ 4 messages/s)
         W-->>P: progress + window metrics (mp.Queue)
         P-->>UI: broadcast over WebSocket
@@ -324,7 +324,7 @@ sequenceDiagram
 * **Control.** Pause, resume and cancel are implemented as inter-process events that the worker
   checks between simulation steps.
 * **Recovery.** On startup, runs left `running` by a previous process are marked `failed`.
-* **Test mode.** `ARCHSIM_WORKER_MODE=thread` runs workers in threads for fast, deterministic tests.
+* **Test mode.** `ARCHO_WORKER_MODE=thread` runs workers in threads for fast, deterministic tests.
 
 ## 9. AI Engineering Assistant
 
@@ -351,7 +351,7 @@ flowchart LR
   version.
 * **Works offline.** Without credentials, the same tools feed a deterministic analyst, so the
   feature works in development, CI and air-gapped deployments.
-* **Model configuration.** The model is set by `ARCHSIM_ASSISTANT_MODEL` (default `claude-opus-5-5`).
+* **Model configuration.** The model is set by `ARCHO_ASSISTANT_MODEL` (default `claude-opus-5-5`).
   Requests use adaptive thinking, high effort and server-side fallback for refusals. The loop runs on
   the backend because its tools are internal platform APIs.
 
@@ -377,7 +377,7 @@ which components were measured and which were modelled.
 
 | Adapter | Measures |
 |---|---|
-| `http` | Any HTTP endpoint (propagates W3C `traceparent`, so the service's own traces join ArchSim's) |
+| `http` | Any HTTP endpoint (propagates W3C `traceparent`, so the service's own traces join Archo's) |
 | `redis` | GET/SET round-trips |
 | `postgres` | Read and write queries |
 | `docker` | An allow-listed image, started in an isolated container |
@@ -438,10 +438,10 @@ timestamps, ownership, per-window metrics, events) is stored in relational colum
 | Concern | Control |
 |---|---|
 | Passwords | scrypt (N = 2¹⁴, r = 8, p = 1) with a per-user salt; constant-time comparison |
-| Sessions | HMAC-SHA256-signed bearer tokens with expiry; the secret comes from `ARCHSIM_SECRET_KEY` or a generated file with mode 0600 |
+| Sessions | HMAC-SHA256-signed bearer tokens with expiry; the secret comes from `ARCHO_SECRET_KEY` or a generated file with mode 0600 |
 | Authorisation | Per-project roles: owner, editor, viewer. Each router checks membership. Assistant tools are scoped to the caller's project. |
 | Secrets in designs | Adapter settings may only reference environment-variable *names* (`*_env`). Inline credentials are detected and rejected. |
-| Real execution | Server switch `ARCHSIM_ALLOW_REAL_EXECUTION`, plus `approved_real_execution=true` on each run |
+| Real execution | Server switch `ARCHO_ALLOW_REAL_EXECUTION`, plus `approved_real_execution=true` on each run |
 | Containers | Image allow-list; CPU, memory and PID limits; read-only root; all capabilities dropped; `no-new-privileges`; port bound to localhost only |
 | Kubernetes | Namespace allow-list (system namespaces always refused); non-root, read-only, no service-account token, capabilities dropped; all created resources deleted on shutdown |
 | AI changes | The assistant has no write tools. Changes require an explicit apply, which creates a new version. |
@@ -473,10 +473,10 @@ and reports means with Student-t 95% confidence intervals.
 the catalogue, a worker-run simulation followed over WebSocket, persisted results and metrics,
 recommendations, economics, the assistant, challenges and the Markdown report.
 
-Configuration is read from environment variables (`DATABASE_URL`, `ARCHSIM_SECRET_KEY`,
-`ARCHSIM_WORKER_MODE`, `ARCHSIM_MAX_CONCURRENT_RUNS`, `ARCHSIM_ALLOW_REAL_EXECUTION`,
-`ARCHSIM_ASSISTANT_MODEL`, `ANTHROPIC_API_KEY`, `ARCHSIM_ALLOWED_IMAGES`, `ARCHSIM_K8S_NAMESPACES`,
-`ARCHSIM_OTLP_ENDPOINT`).
+Configuration is read from environment variables (`DATABASE_URL`, `ARCHO_SECRET_KEY`,
+`ARCHO_WORKER_MODE`, `ARCHO_MAX_CONCURRENT_RUNS`, `ARCHO_ALLOW_REAL_EXECUTION`,
+`ARCHO_ASSISTANT_MODEL`, `ANTHROPIC_API_KEY`, `ARCHO_ALLOWED_IMAGES`, `ARCHO_K8S_NAMESPACES`,
+`ARCHO_OTLP_ENDPOINT`).
 
 ## 16. Quality and verification
 

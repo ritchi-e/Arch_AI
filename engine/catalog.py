@@ -1,6 +1,6 @@
 """Versioned hardware, model and pricing catalogues.
 
-Catalogues are loaded from ``data/`` (or ``ARCHSIM_DATA_DIR``) and can be
+Catalogues are loaded from ``data/`` (or ``ARCHO_DATA_DIR``) and can be
 overridden per simulation via ``Catalog.with_overrides`` so that a project's
 own pricing or hardware assumptions are used and recorded in the run snapshot.
 """
@@ -13,7 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-DATA_DIR = Path(os.environ.get("ARCHSIM_DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
+DATA_DIR = Path(os.environ.get("ARCHO_DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
 
 
 def _deep_merge(base: dict, over: dict) -> dict:

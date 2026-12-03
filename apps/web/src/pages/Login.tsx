@@ -37,7 +37,7 @@ export default function Login() {
       <div className="login-wrap">
         <div className="login-header">
           <BrandMark size={40} />
-          <h1>ArchSim</h1>
+          <h1>Archo</h1>
           <p className="muted">System architecture modeling, discrete-event simulation, and infrastructure capacity planning.</p>
         </div>
 

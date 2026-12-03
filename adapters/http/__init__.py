@@ -20,7 +20,7 @@ class HTTPAdapter(ExecutionAdapter):
 
     async def execute(self, request: dict[str, Any], context: dict[str, Any]) -> Measurement:
         s = self.settings
-        # W3C trace context: the service's own OpenTelemetry traces join ArchSim's trace id
+        # W3C trace context: the service's own OpenTelemetry traces join Archo's trace id
         tp = traceparent()
         t0 = time.perf_counter()
         try:

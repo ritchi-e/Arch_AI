@@ -1,4 +1,4 @@
-"""End-to-end smoke test against a running ArchSim AI deployment.
+"""End-to-end smoke test against a running Archo deployment.
 
     python scripts/smoke_test.py                      # http://localhost:8000
     python scripts/smoke_test.py https://staging.example.test
@@ -44,7 +44,7 @@ async def follow(sim_id: str, token: str) -> list[dict]:
 
 def main() -> int:
     t0 = time.time()
-    print(f"ArchSim AI smoke test → {BASE}")
+    print(f"Archo smoke test → {BASE}")
     c = httpx.Client(timeout=30)
 
     h = c.get(f"{API}/health").json()
@@ -55,7 +55,7 @@ def main() -> int:
     check(r.status_code == 200 and "<div id=\"root\"" in r.text, "web app not served at /")
     step("web app served")
 
-    email = f"smoke-{secrets.token_hex(4)}@archsim.localhost"
+    email = f"smoke-{secrets.token_hex(4)}@archo.localhost"
     reg = c.post(f"{API}/auth/register", json={"email": email, "password": secrets.token_urlsafe(18),
                                                  "name": "Smoke Test"})
     check(reg.status_code == 201, f"register: {reg.status_code} {reg.text[:200]}")

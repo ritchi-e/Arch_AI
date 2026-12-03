@@ -1,4 +1,4 @@
-"""Canonical architecture representation shared by every ArchSim module.
+"""Canonical architecture representation shared by every Archo module.
 
 The architecture is a directed graph G = (V, E). Nodes are infrastructure
 components, edges are communication relationships. Component-specific

@@ -1,4 +1,4 @@
-"""ArchSim AI API (modular monolith). Simulations run in independent worker processes."""
+"""Archo API (modular monolith). Simulations run in independent worker processes."""
 from __future__ import annotations
 
 import asyncio
@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="ArchSim AI", version=ENGINE_VERSION, lifespan=lifespan,
+app = FastAPI(title="Archo", version=ENGINE_VERSION, lifespan=lifespan,
               description="AI-native system design and infrastructure simulator")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
@@ -84,25 +84,25 @@ async def _count_requests(request, call_next):
 def prometheus_metrics(db: Session = Depends(get_db)):
     from app.database.models import SimulationRun
     from app.simulations.manager import manager
-    lines = ["# HELP archsim_simulation_runs Simulation runs by status.", "# TYPE archsim_simulation_runs gauge"]
+    lines = ["# HELP archo_simulation_runs Simulation runs by status.", "# TYPE archo_simulation_runs gauge"]
     for status, n in db.query(SimulationRun.status, func.count()).group_by(SimulationRun.status):
-        lines.append(f'archsim_simulation_runs{{status="{status}"}} {n}')
-    lines += ["# HELP archsim_workers_active Simulation workers currently running.",
-              "# TYPE archsim_workers_active gauge", f"archsim_workers_active {len(manager.active)}",
-              "# HELP archsim_workers_queued Runs waiting for a free worker.",
-              "# TYPE archsim_workers_queued gauge", f"archsim_workers_queued {len(manager.pending)}",
-              "# HELP archsim_workers_capacity Maximum concurrent simulation workers.",
-              "# TYPE archsim_workers_capacity gauge", f"archsim_workers_capacity {settings.max_concurrent_runs}",
-              "# HELP archsim_websocket_subscribers Live WebSocket subscribers.",
-              "# TYPE archsim_websocket_subscribers gauge",
-              f"archsim_websocket_subscribers {sum(len(v) for v in manager.subscribers.values())}",
-              "# HELP archsim_http_requests_total API requests.", "# TYPE archsim_http_requests_total counter"]
+        lines.append(f'archo_simulation_runs{{status="{status}"}} {n}')
+    lines += ["# HELP archo_workers_active Simulation workers currently running.",
+              "# TYPE archo_workers_active gauge", f"archo_workers_active {len(manager.active)}",
+              "# HELP archo_workers_queued Runs waiting for a free worker.",
+              "# TYPE archo_workers_queued gauge", f"archo_workers_queued {len(manager.pending)}",
+              "# HELP archo_workers_capacity Maximum concurrent simulation workers.",
+              "# TYPE archo_workers_capacity gauge", f"archo_workers_capacity {settings.max_concurrent_runs}",
+              "# HELP archo_websocket_subscribers Live WebSocket subscribers.",
+              "# TYPE archo_websocket_subscribers gauge",
+              f"archo_websocket_subscribers {sum(len(v) for v in manager.subscribers.values())}",
+              "# HELP archo_http_requests_total API requests.", "# TYPE archo_http_requests_total counter"]
     for (m, path, cls), (n, _) in sorted(_http.items()):
-        lines.append(f'archsim_http_requests_total{{method="{m}",route="{path}",code="{cls}"}} {n}')
-    lines += ["# HELP archsim_http_request_seconds_sum Time spent serving API requests.",
-              "# TYPE archsim_http_request_seconds_sum counter"]
+        lines.append(f'archo_http_requests_total{{method="{m}",route="{path}",code="{cls}"}} {n}')
+    lines += ["# HELP archo_http_request_seconds_sum Time spent serving API requests.",
+              "# TYPE archo_http_request_seconds_sum counter"]
     for (m, path, cls), (_, secs) in sorted(_http.items()):
-        lines.append(f'archsim_http_request_seconds_sum{{method="{m}",route="{path}",code="{cls}"}} {secs:.6f}')
+        lines.append(f'archo_http_request_seconds_sum{{method="{m}",route="{path}",code="{cls}"}} {secs:.6f}')
     return "\n".join(lines) + "\n"
 
 # WebSocket also reachable without the /api/v1 prefix, as in the spec: /ws/simulations/{id}

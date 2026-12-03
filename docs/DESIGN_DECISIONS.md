@@ -1,6 +1,6 @@
-# ArchSim AI — Design Decisions
+# Archo — Design Decisions
 
-This is the architecture decision record (ADR) log for ArchSim AI. Each entry gives the context, the
+This is the architecture decision record (ADR) log for Archo. Each entry gives the context, the
 decision taken, the alternatives considered and the consequences, including the costs. Entries are
 numbered in the order they were made and are not rewritten: a superseded decision gets a new entry
 that refers back to it.
@@ -187,7 +187,7 @@ benefit.
 must be cancellable and pausable, and must stream progress.
 
 **Decision.** A `SimulationManager` starts each run in a `multiprocessing` worker using `spawn`, with a
-concurrency limit (`ARCHSIM_MAX_CONCURRENT_RUNS`):
+concurrency limit (`ARCHO_MAX_CONCURRENT_RUNS`):
 - progress and results come back over a `multiprocessing.Queue`;
 - cancel and pause are inter-process `Event`s;
 - a thread mode exists for tests.
@@ -302,7 +302,7 @@ load.
 is user-supplied and may be shared or exported.
 
 **Decision.** Layer independent controls:
-1. A server-wide switch: `ARCHSIM_ALLOW_REAL_EXECUTION`.
+1. A server-wide switch: `ARCHO_ALLOW_REAL_EXECUTION`.
 2. Explicit approval on each run: `approved_real_execution=true`.
 3. No secrets in designs. Settings reference environment-variable names (`*_env`), and inline
    credentials are detected and rejected.
@@ -461,7 +461,7 @@ external identity provider must not be required.
 **Decision.**
 - Hash passwords with `hashlib.scrypt` (N = 2¹⁴, r = 8, p = 1, 16-byte salt).
 - Issue compact HMAC-SHA256-signed bearer tokens with expiry.
-- Read the signing secret from `ARCHSIM_SECRET_KEY`, or generate it once and store it in a file with
+- Read the signing secret from `ARCHO_SECRET_KEY`, or generate it once and store it in a file with
   mode 0600.
 - Authorise with project roles: owner, editor, viewer.
 
@@ -549,10 +549,10 @@ trace viewer alone asks them to learn another tool, and keeps simulated and real
 - each component becomes a `service.name`, so backends draw the architecture as a service graph;
 - span parents are reconstructed from time containment;
 - deterministic trace ids are derived from the run and the correlation id;
-- every span carries `archsim.provenance = simulated`.
+- every span carries `archo.provenance = simulated`.
 
 The API serves the document and can push it to an operator-configured collector, never a URL from the
-request. The HTTP adapter sends W3C `traceparent` headers, so a real service's own spans share ArchSim's
+request. The HTTP adapter sends W3C `traceparent` headers, so a real service's own spans share Archo's
 trace ids. The platform also exposes Prometheus metrics, and an optional Compose profile provisions
 Prometheus, Grafana and Jaeger.
 

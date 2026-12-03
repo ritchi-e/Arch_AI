@@ -78,7 +78,7 @@ function Canvas({
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const type = e.dataTransfer.getData("application/archsim");
+    const type = e.dataTransfer.getData("application/archo");
     if (!type) return;
     addAt(type, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
   };

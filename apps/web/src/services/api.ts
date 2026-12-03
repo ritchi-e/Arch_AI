@@ -9,10 +9,10 @@ export class ApiError extends Error {
 }
 
 export function getToken(): string | null {
-  try { return localStorage.getItem("archsim.token"); } catch { return null; }
+  try { return localStorage.getItem("archo.token"); } catch { return null; }
 }
 export function setToken(t: string | null) {
-  try { t ? localStorage.setItem("archsim.token", t) : localStorage.removeItem("archsim.token"); } catch { /* ignore */ }
+  try { t ? localStorage.setItem("archo.token", t) : localStorage.removeItem("archo.token"); } catch { /* ignore */ }
 }
 
 export async function req<T = any>(method: string, path: string, body?: any, raw = false): Promise<T> {

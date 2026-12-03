@@ -1,6 +1,6 @@
 {
-  "uid": "archsim-platform",
-  "title": "ArchSim AI \u00b7 Platform",
+  "uid": "archo-platform",
+  "title": "Archo \u00b7 Platform",
   "schemaVersion": 39,
   "version": 1,
   "time": {
@@ -9,7 +9,7 @@
   },
   "refresh": "10s",
   "tags": [
-    "archsim"
+    "archo"
   ],
   "panels": [
     {
@@ -29,7 +29,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "archsim_workers_active"
+          "expr": "archo_workers_active"
         }
       ]
     },
@@ -50,7 +50,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "archsim_workers_queued"
+          "expr": "archo_workers_queued"
         }
       ]
     },
@@ -71,7 +71,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "archsim_simulation_runs{status=\"completed\"}"
+          "expr": "archo_simulation_runs{status=\"completed\"}"
         }
       ]
     },
@@ -92,7 +92,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "archsim_websocket_subscribers"
+          "expr": "archo_websocket_subscribers"
         }
       ]
     },
@@ -119,7 +119,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "archsim_simulation_runs",
+          "expr": "archo_simulation_runs",
           "legendFormat": "{{status}}"
         }
       ]
@@ -147,7 +147,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "archsim_workers_active / archsim_workers_capacity",
+          "expr": "archo_workers_active / archo_workers_capacity",
           "legendFormat": "utilisation"
         }
       ]
@@ -175,7 +175,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (route) (rate(archsim_http_requests_total[1m]))",
+          "expr": "sum by (route) (rate(archo_http_requests_total[1m]))",
           "legendFormat": "{{route}}"
         }
       ]
@@ -203,7 +203,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (route) (rate(archsim_http_request_seconds_sum[5m])) / sum by (route) (rate(archsim_http_requests_total[5m]))",
+          "expr": "sum by (route) (rate(archo_http_request_seconds_sum[5m])) / sum by (route) (rate(archo_http_requests_total[5m]))",
           "legendFormat": "{{route}}"
         }
       ]
@@ -231,12 +231,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(archsim_http_requests_total{code=\"5xx\"}[1m]))",
+          "expr": "sum(rate(archo_http_requests_total{code=\"5xx\"}[1m]))",
           "legendFormat": "5xx"
         },
         {
           "refId": "B",
-          "expr": "sum(rate(archsim_http_requests_total{code=\"4xx\"}[1m]))",
+          "expr": "sum(rate(archo_http_requests_total{code=\"4xx\"}[1m]))",
           "legendFormat": "4xx"
         }
       ]

@@ -1,5 +1,5 @@
 {
-  "name": "archsim-ai",
+  "name": "archo-ai",
   "private": true,
   "scripts": {
     "dev:web": "npm --prefix apps/web run dev",

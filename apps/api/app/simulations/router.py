@@ -264,9 +264,9 @@ def traces_otlp(simulation_id: str, db: Session = Depends(get_db), user: User = 
 
 @router.post("/simulations/{simulation_id}/traces/export")
 def traces_export(simulation_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    """Push sampled traces to the operator-configured collector (ARCHSIM_OTLP_ENDPOINT); never a user-supplied URL."""
+    """Push sampled traces to the operator-configured collector (ARCHO_OTLP_ENDPOINT); never a user-supplied URL."""
     if not settings.otlp_endpoint:
-        raise HTTPException(409, "no OTLP endpoint configured (set ARCHSIM_OTLP_ENDPOINT)")
+        raise HTTPException(409, "no OTLP endpoint configured (set ARCHO_OTLP_ENDPOINT)")
     import httpx
     body = _otlp(require_simulation(db, simulation_id, user), db)
     spans = sum(len(ss["spans"]) for rs in body["resourceSpans"] for ss in rs["scopeSpans"])

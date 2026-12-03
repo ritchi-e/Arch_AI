@@ -28,7 +28,7 @@ def main() -> None:
     total = len(registry.all_types())
     cat = default_catalog()
     out = ["# Component catalogue", "",
-           f"ArchSim AI ships **{total} component types** in {len(cats)} categories. Every type is a plugin with a typed, "
+           f"Archo ships **{total} component types** in {len(cats)} categories. Every type is a plugin with a typed, "
            "versioned configuration schema (rendered as a form in the Studio), allowed connection types, a simulation "
            "behaviour, failure characteristics and economics. Variants reuse a core behaviour model with defaults "
            "tuned to the product; the *Behaves as* column names that model.", "",

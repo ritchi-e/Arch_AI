@@ -18,7 +18,7 @@ dist/
 .env
 .env.*
 !.env.example
-.archsim_secret
+.archo_secret
 *.pem
 *.key
 
@@ -29,4 +29,5 @@ dist/
 .vscode/
 apps/web/.vite/
 apps/api/tests/test_api.db*
-archsim.db*
+archo.db*
+docs/LINKEDIN_CONTENT_PLAN.md

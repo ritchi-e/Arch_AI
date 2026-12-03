@@ -1,7 +1,7 @@
 """Ray Serve adapter: measures latency of an existing Ray Serve HTTP deployment and,
 when ``dashboard_url`` is set, collects replica/application status from the Ray dashboard.
 
-ArchSim never submits arbitrary code to a Ray cluster: it only sends requests to an
+Archo never submits arbitrary code to a Ray cluster: it only sends requests to an
 endpoint the user already deployed. Auth tokens are referenced via ``api_key_env``.
 """
 from __future__ import annotations

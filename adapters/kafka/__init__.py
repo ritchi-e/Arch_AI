@@ -2,7 +2,7 @@
 
 Settings: ``bootstrap_servers``, ``topic``, ``message_bytes``, ``mode`` (``produce`` | ``roundtrip``),
 ``acks`` and optional SASL (``sasl_mechanism``, ``sasl_username_env``, ``sasl_password_env``).
-Requires the optional ``aiokafka`` package. ArchSim only writes to the topic you name;
+Requires the optional ``aiokafka`` package. Archo only writes to the topic you name;
 use a dedicated test topic.
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ class KafkaAdapter(ExecutionAdapter):
         self.waiters: dict[bytes, asyncio.Future] = {}
         if s.get("mode", "produce") == "roundtrip":
             self.consumer = AIOKafkaConsumer(s["topic"], auto_offset_reset="latest",
-                                             group_id=f"archsim-{self.component_id}", **common)
+                                             group_id=f"archo-{self.component_id}", **common)
             await self.consumer.start()
             self._reader = asyncio.create_task(self._read())
 

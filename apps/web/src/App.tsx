@@ -66,9 +66,9 @@ function Shell() {
     <div className={`shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <nav className="sidenav" aria-label="Main navigation">
         <div className="sidenav-top">
-          <NavLink to="/" className="brand" title="ArchSim">
+          <NavLink to="/" className="brand" title="Archo">
             <BrandMark size={26} />
-            {!collapsed && <span className="brand-name">ArchSim</span>}
+            {!collapsed && <span className="brand-name">Archo</span>}
           </NavLink>
           <button
             type="button"

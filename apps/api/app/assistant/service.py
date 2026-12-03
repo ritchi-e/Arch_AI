@@ -14,9 +14,9 @@ from typing import Any
 from app.assistant.tools import TOOL_SPECS, ToolContext
 from app.config import settings
 
-SYSTEM_PROMPT = """You are the ArchSim AI engineering assistant, an expert in distributed systems, \
+SYSTEM_PROMPT = """You are the Archo engineering assistant, an expert in distributed systems, \
 LLM serving, GPU infrastructure and data-centre economics. You analyse the user's architecture and \
-simulation results inside ArchSim using the provided tools.
+simulation results inside Archo using the provided tools.
 
 Ground every claim in tool output. Structure answers with these labels where relevant:
 - **Observed** - facts read from the architecture or a simulation run, citing the metric, its value and \
@@ -36,7 +36,7 @@ saturated database is a symptom).
 
 
 def _anthropic_available() -> bool:
-    if os.environ.get("ARCHSIM_ASSISTANT_OFFLINE") == "1":
+    if os.environ.get("ARCHO_ASSISTANT_OFFLINE") == "1":
         return False
     try:
         import anthropic  # noqa: F401

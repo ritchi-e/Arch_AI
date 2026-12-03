@@ -16,7 +16,7 @@ class PostgresAdapter(ExecutionAdapter):
         try:
             import psycopg
         except ImportError as e:  # pragma: no cover
-            raise AdapterError("install archsim[postgres] to use the PostgreSQL adapter") from e
+            raise AdapterError("install archo[postgres] to use the PostgreSQL adapter") from e
         self.conn = await psycopg.AsyncConnection.connect(self.settings["dsn"], autocommit=True,
                                                           connect_timeout=int(self.timeout_s))
 
